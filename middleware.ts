@@ -1,9 +1,16 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { safeNextPath, withNext } from '@/lib/auth/next-param'
+import { redireccionMunicipio } from '@/lib/espacios/redireccion'
 import { COOKIE_ACTIVIDAD, SEGUNDOS_ACTIVIDAD } from '@/lib/red/actividad'
 
 export async function middleware(request: NextRequest) {
+  // El filtro por municipio de /espacios duplica la página de la ciudad: 301.
+  if (request.nextUrl.pathname === '/espacios') {
+    const ciudad = redireccionMunicipio(request.nextUrl.searchParams)
+    if (ciudad) return NextResponse.redirect(new URL(ciudad, request.url), 301)
+  }
+
   let supabaseResponse = NextResponse.next({
     request,
   })

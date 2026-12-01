@@ -3,13 +3,12 @@ import { clienteAnonimo } from '@/lib/supabase/anonimo'
 import { leerTodasLasPaginas } from '@/lib/espacios/paginar'
 
 /**
- * Lecturas para /sitemap.xml de las secciones que no tenían una propia:
+ * Lecturas para los mapas del sitio de las secciones que no tenían una propia:
  * las fichas de la biblioteca (/obras/[slug]) y las convocatorias publicadas
  * (/convocatoria/[id]). Con el cliente anónimo y los mismos filtros que las
  * páginas públicas, para no listar nada que luego responda 404.
  *
- * Cacheadas una hora, como el propio sitemap. Un fallo deja la lista vacía
- * esa vez (el sitemap sale con el resto) y se reintenta al revalidar.
+ * Cacheadas una hora, como los propios mapas. Un fallo lanza y no se cachea.
  */
 export type EntradaSitemap = { clave: string; modificado: string | null }
 
@@ -45,20 +44,8 @@ export async function leerConvocatoriasPublicadas(): Promise<EntradaSitemap[]> {
   return data.map(c => ({ clave: c.id, modificado: c.updated_at }))
 }
 
-const obrasCacheadas = unstable_cache(leerObrasPublicadas, ['sitemap-obras'], { revalidate: 3600, tags: ['obras'] })
-const convocatoriasCacheadas = unstable_cache(leerConvocatoriasPublicadas, ['sitemap-convocatorias'], { revalidate: 3600, tags: ['convocatorias'] })
-
-async function oVacio(lectura: () => Promise<EntradaSitemap[]>): Promise<EntradaSitemap[]> {
-  try {
-    return await lectura()
-  } catch (e) {
-    console.error(e instanceof Error ? e.message : e)
-    return []
-  }
-}
-
-export const obrasPublicadas = () => oVacio(obrasCacheadas)
-export const convocatoriasPublicadas = () => oVacio(convocatoriasCacheadas)
+export const obrasPublicadasOLanza = unstable_cache(leerObrasPublicadas, ['sitemap-obras'], { revalidate: 3600, tags: ['obras'] })
+export const convocatoriasPublicadasOLanza = unstable_cache(leerConvocatoriasPublicadas, ['sitemap-convocatorias'], { revalidate: 3600, tags: ['convocatorias'] })
 
 /**
  * Portadas de sección públicas, con su prioridad. No entran las que piden

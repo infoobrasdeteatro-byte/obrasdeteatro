@@ -29,17 +29,7 @@ export async function leerPerfilesPublicos(): Promise<PerfilPublicoSitemap[]> {
   return data.filter(p => !!p.slug)
 }
 
-const perfilesCacheados = unstable_cache(leerPerfilesPublicos, ['perfiles-publicos-sitemap'], {
+export const perfilesPublicosOLanza = unstable_cache(leerPerfilesPublicos, ['perfiles-publicos-sitemap'], {
   revalidate: 3600,
   tags: ['perfiles'],
 })
-
-/** Para el sitemap: un fallo deja la lista vacía esa vez, sin romperlo. */
-export async function perfilesPublicos(): Promise<PerfilPublicoSitemap[]> {
-  try {
-    return await perfilesCacheados()
-  } catch (e) {
-    console.error(e instanceof Error ? e.message : e)
-    return []
-  }
-}

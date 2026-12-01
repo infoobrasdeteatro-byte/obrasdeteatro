@@ -5,7 +5,7 @@ import TopNav from '@/components/design-system/TopNav'
 import TarjetaEspacio from '@/components/espacios/TarjetaEspacio'
 import AtribucionEspacios from '@/components/espacios/AtribucionEspacios'
 import { espaciosPublicadosOLanza } from '@/lib/espacios/datos'
-import { compararEspacios, rutaMunicipio, type EspacioTarjeta } from '@/lib/espacios/espacios'
+import { compararEspacios, lugarCiudad, rutaMunicipio, type EspacioTarjeta } from '@/lib/espacios/espacios'
 import { getCountryByCode } from '@/lib/geo/countries'
 
 /**
@@ -39,7 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const datos = await espaciosDelMunicipio(slug, municipio)
   if (!datos) return { title: 'Municipio sin espacios | ObrasDeTeatro®', robots: { index: false } }
 
-  const nombre = datos.lista[0].municipio
+  const nombre = lugarCiudad(datos.lista[0].municipio, datos.pais)
   const titulo = `Teatros y espacios escénicos en ${nombre} | ObrasDeTeatro®`
   const descripcion = `${datos.lista.length === 1 ? 'Un espacio escénico' : `${datos.lista.length} espacios escénicos`} en ${nombre}: ${datos.lista.slice(0, 4).map(e => e.nombre).join(', ')}${datos.lista.length > 4 ? '…' : '.'}`
   const ruta = rutaMunicipio(datos.pais, municipio)
