@@ -293,12 +293,31 @@ export function municipiosConEspacios(lista: ParaMunicipio[]): MunicipioConEspac
   return [...mapa.values()].sort((a, b) => a.municipio.localeCompare(b.municipio, 'es'))
 }
 
-/** Enlace del buscador filtrado por país, región o municipio. */
-export function urlFiltro(f: { pais?: string; region?: string; m?: string }): string {
+/** Lo que leen los mapas del sitio de cada espacio publicado. */
+export type EspacioSitemap = { slug: string; pais_code: string; municipio_slug: string; updated_at: string | null }
+
+export type CiudadSitemap = { pais_code: string; municipio_slug: string; modificado: string | null }
+
+/**
+ * Ciudades con espacios publicados, con la fecha de su espacio modificado más
+ * recientemente (null si ninguno la tiene), ordenadas por país y municipio.
+ */
+export function ciudadesSitemap(lista: EspacioSitemap[]): CiudadSitemap[] {
+  const mapa = new Map<string, CiudadSitemap>()
+  for (const e of lista) {
+    const clave = `${e.pais_code}/${e.municipio_slug}`
+    const actual = mapa.get(clave)
+    if (!actual) mapa.set(clave, { pais_code: e.pais_code, municipio_slug: e.municipio_slug, modificado: e.updated_at })
+    else if (e.updated_at && (!actual.modificado || Date.parse(e.updated_at) > Date.parse(actual.modificado))) actual.modificado = e.updated_at
+  }
+  return [...mapa.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, c]) => c)
+}
+
+/** Enlace del buscador filtrado por país o región. El municipio tiene su propia página (rutaMunicipio). */
+export function urlFiltro(f: { pais?: string; region?: string }): string {
   const qs = new URLSearchParams()
   if (f.pais) qs.set('pais', f.pais)
   if (f.pais && f.region) qs.set('region', f.region)
-  if (f.pais && f.region && f.m) qs.set('m', f.m)
   const s = qs.toString()
   return s ? `/espacios?${s}` : '/espacios'
 }
@@ -309,6 +328,69 @@ export function otrosDelMunicipio<T extends EspacioTarjeta>(lista: T[], ficha: P
     .filter(e => e.id !== ficha.id && e.pais_code === ficha.pais_code && e.municipio_slug === ficha.municipio_slug)
     .sort(compararEspacios)
     .slice(0, MAX_OTROS)
+}
+
+// ── Textos para buscadores ────────────────────────────────────────────────
+
+/** Une las partes de un lugar sin repetir («Asunción», no «Asunción, Asunción»). */
+function unirLugar(partes: (string | null | undefined)[]): string {
+  const vistos = new Set<string>()
+  return partes.filter((p): p is string => {
+    if (!p || vistos.has(normalizar(p))) return false
+    vistos.add(normalizar(p))
+    return true
+  }).join(', ')
+}
+
+/** «Córdoba, España»: el país distingue las ciudades que se llaman igual. */
+export function lugarCiudad(municipio: string, paisCode: string): string {
+  return unirLugar([municipio, getCountryByCode(paisCode)?.name])
+}
+
+/** Largo orientativo de una description en el buscador. */
+export const MAX_META = 160
+
+type ParaMeta = Pick<
+  EspacioFicha,
+  'nombre' | 'tipo' | 'municipio' | 'isla' | 'region' | 'pais_code' | 'direccion' | 'aforo' | 'accesibilidad' | 'telefono' | 'email' | 'web' | 'descripcion'
+>
+
+/**
+ * Description de la ficha: el texto propio si lo hay; si no, una frase con el
+ * nombre y el lugar y después solo los datos que la ficha tiene, mientras
+ * quepan. El mapa sale siempre (las coordenadas son obligatorias).
+ */
+export function metaFicha(e: ParaMeta): string {
+  if (e.descripcion?.trim()) return e.descripcion
+  const lugar = unirLugar([e.municipio, e.isla, e.region, getCountryByCode(e.pais_code)?.name])
+  const contacto = [
+    e.telefono?.trim() ? 'teléfono' : null,
+    e.email?.trim() ? 'email' : null,
+    webEnlazable(e.web) ? 'web' : null,
+  ].filter((c): c is string => c !== null)
+  const listaContacto = contacto.length > 1
+    ? `${contacto.slice(0, -1).join(', ')} y ${contacto[contacto.length - 1]}`
+    : contacto[0]
+  const datos = [
+    e.direccion?.trim() ? `Dirección: ${e.direccion.trim().replace(/[.,;]+$/, '')}.` : null,
+    e.aforo ? `Aforo: ${textoAforo(e.aforo)}.` : null,
+    e.accesibilidad === 'si' ? 'Accesible.' : null,
+    listaContacto ? `Con ${listaContacto}.` : null,
+    'Mapa y cómo llegar.',
+  ]
+  let texto = `${e.nombre}: ${etiquetaTipo(e.tipo).toLowerCase()} en ${lugar}.`
+  for (const d of datos) if (d && texto.length + 1 + d.length <= MAX_META) texto += ` ${d}`
+  return texto
+}
+
+/**
+ * Los resultados filtrados de /espacios no se indexan (noindex, follow). Quedan
+ * fuera el buscador sin filtros y el filtro solo por país, que sigue con su
+ * canonical a /espacios hasta que existan las páginas de país.
+ */
+export function filtroSinIndexar(f: Filtros): boolean {
+  const soloPais = f.pais !== null && f.region === null && nivelExploracion(f) === 'municipios'
+  return hayFiltros(f) && !soloPais
 }
 
 // ── Rutas ─────────────────────────────────────────────────────────────────

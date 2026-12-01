@@ -18,6 +18,7 @@ import {
   hrefTelefono,
   imagenSegura,
   jsonLdEspacio,
+  metaFicha,
   otrosDelMunicipio,
   redesDe,
   rutaFicha,
@@ -48,8 +49,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!e) return { title: 'Espacio no encontrado | ObrasDeTeatro®', robots: { index: false } }
 
   const titulo = `${e.nombre} · ${etiquetaTipo(e.tipo)} en ${e.municipio} | ObrasDeTeatro®`
-  const descripcion = e.descripcion
-    ?? `${etiquetaTipo(e.tipo)} en ${e.municipio}${e.isla ? ` (${e.isla})` : ''}, ${e.region}. Dirección, contacto, aforo y cómo llegar.`
+  const descripcion = metaFicha(e)
   const foto = creditoImagen(e) ? imagenSegura(e.imagen_url) : null
   return {
     title: titulo,

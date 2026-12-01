@@ -1,6 +1,6 @@
 import { unstable_cache } from 'next/cache'
 import { clienteAnonimo } from '@/lib/supabase/anonimo'
-import type { EspacioFicha, EspacioTarjeta } from './espacios'
+import type { EspacioFicha, EspacioSitemap, EspacioTarjeta } from './espacios'
 import { leerTodasLasPaginas } from './paginar'
 
 /**
@@ -64,6 +64,32 @@ export async function espaciosPublicados(): Promise<EspacioTarjeta[]> {
     return []
   }
 }
+
+/**
+ * Lectura ligera para los mapas del sitio: solo la clave, la ciudad y la fecha
+ * de modificación (updated_at, la pone un trigger). Va aparte de las tarjetas
+ * para no engordar su entrada de caché, que tiene un tope de 2 MB.
+ */
+export async function leerEspaciosSitemap(): Promise<EspacioSitemap[]> {
+  const cliente = clienteAnonimo()
+  const { data, error } = await leerTodasLasPaginas<EspacioSitemap>((desde, hasta) =>
+    cliente
+      .from('espacios_escenicos')
+      .select('slug, pais_code, municipio_slug, updated_at')
+      .eq('estado', 'publicado')
+      .order('slug', { ascending: true })
+      .order('id', { ascending: true })
+      .range(desde, hasta),
+  )
+
+  if (error) throw new Error(`sitemap: no se pudieron leer los espacios: ${error.message}`)
+  return data
+}
+
+export const espaciosSitemapOLanza = unstable_cache(leerEspaciosSitemap, ['sitemap-espacios'], {
+  revalidate: 3600,
+  tags: ['espacios'],
+})
 
 export async function leerFicha(slug: string): Promise<EspacioFicha | null> {
   const { data, error } = await clienteAnonimo()

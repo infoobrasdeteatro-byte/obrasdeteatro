@@ -311,11 +311,10 @@ describe('fase 2: exploración por país y municipio', () => {
     ])
   })
 
-  it('urlFiltro arma la URL del nivel siguiente y no deja municipio sin región', () => {
+  it('urlFiltro arma la URL del nivel siguiente', () => {
     expect(urlFiltro({})).toBe('/espacios')
     expect(urlFiltro({ pais: 'ES' })).toBe('/espacios?pais=ES')
-    expect(urlFiltro({ pais: 'ES', region: 'Comunidad de Madrid', m: 'madrid' })).toBe('/espacios?pais=ES&region=Comunidad+de+Madrid&m=madrid')
-    expect(urlFiltro({ pais: 'ES', m: 'madrid' })).toBe('/espacios?pais=ES')
+    expect(urlFiltro({ pais: 'ES', region: 'Comunidad de Madrid' })).toBe('/espacios?pais=ES&region=Comunidad+de+Madrid')
   })
 
   it('municipiosConEspacios lleva la región para el enlace', () => {

@@ -9,12 +9,14 @@ import { espaciosPublicados } from '@/lib/espacios/datos'
 import { puntosDe } from '@/lib/espacios/mapa'
 import {
   filtrarEspacios,
+  filtroSinIndexar,
   hayFiltros,
   leerFiltros,
   municipiosConEspacios,
   nivelExploracion,
   opcionesFiltro,
   paisesConEspacios,
+  rutaMunicipio,
   urlFiltro,
   type ParametrosCrudos,
 } from '@/lib/espacios/espacios'
@@ -24,7 +26,7 @@ const TITULO = 'Espacios escénicos: teatros, auditorios y salas | ObrasDeTeatro
 const DESCRIPCION =
   'Teatros, auditorios, salas y centros culturales de los países de habla hispana. Busca por país, ciudad, tipo, aforo y accesibilidad, y consulta cada espacio en el mapa.'
 
-export const metadata: Metadata = {
+const METADATOS: Metadata = {
   title: TITULO,
   description: DESCRIPCION,
   alternates: { canonical: '/espacios' },
@@ -40,6 +42,15 @@ export const metadata: Metadata = {
 
 type Props = { searchParams: Promise<ParametrosCrudos> }
 
+/**
+ * Con filtros (salvo solo el país): noindex, follow, y sin el canonical a
+ * /espacios, que se contradiría con el noindex.
+ */
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  if (!filtroSinIndexar(leerFiltros(await searchParams))) return METADATOS
+  return { ...METADATOS, alternates: undefined, robots: { index: false, follow: true } }
+}
+
 const total = (n: number) => (n === 1 ? '1 espacio' : `${n} espacios`)
 
 /**
@@ -50,7 +61,8 @@ const total = (n: number) => (n === 1 ? '1 espacio' : `${n} espacios`)
  * Debajo del buscador, según los filtros (nivelExploracion):
  *   - sin filtros: «Explora por país», tarjetas de país con su número;
  *   - con país (y región): tarjetas de sus municipios con su número;
- *   - con municipio u otro filtro: las fichas.
+ *   - con cualquier otro filtro: las fichas. El municipio solo, sin más
+ *     filtros, redirige (middleware) a su página, /espacios/<país>/<municipio>.
  * El mapa enseña siempre todos los espacios filtrados y se carga diferido.
  *
  * Los datos salen de una lectura pública cacheada 10 minutos
@@ -113,7 +125,7 @@ export default async function EspaciosPage({ searchParams }: Props) {
                   <ul className="esp-explora">
                     {municipiosConEspacios(lista).map(m => (
                       <li key={`${m.pais_code}/${m.municipio_slug}`}>
-                        <Link href={urlFiltro({ pais: m.pais_code, region: m.region, m: m.municipio_slug })} className="account-card esp-explora-tarjeta">
+                        <Link href={rutaMunicipio(m.pais_code, m.municipio_slug)} className="account-card esp-explora-tarjeta">
                           <span className="esp-explora-nombre">{m.municipio}</span>
                           <span className="esp-explora-total">{total(m.total)}</span>
                         </Link>
