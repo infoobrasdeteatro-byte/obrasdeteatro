@@ -1,9 +1,9 @@
 import type { Metadata } from 'next'
-import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import TopNav from '@/components/design-system/TopNav'
 import AtribucionEspacios from '@/components/espacios/AtribucionEspacios'
+import CabeceraEspacio from '@/components/espacios/CabeceraEspacio'
 import MapaDiferido from '@/components/espacios/MapaDiferido'
 import ReclamarFicha from '@/components/espacios/ReclamarFicha'
 import SugerirCorreccion from '@/components/espacios/SugerirCorreccion'
@@ -23,7 +23,6 @@ import {
   rutaFicha,
   rutaMunicipio,
   textoAforo,
-  textoCredito,
   urlComoLlegar,
   webEnlazable,
   webVisible,
@@ -81,8 +80,6 @@ export default async function EspacioPage({ params }: Props) {
   const e = await fichaPublicada(slug)
   if (!e) notFound()
 
-  const credito = creditoImagen(e)
-  const foto = credito ? imagenSegura(e.imagen_url) : null
   const web = webEnlazable(e.web)
   const redes = redesDe(e.redes)
   const pais = getCountryByCode(e.pais_code)?.name ?? e.pais_code
@@ -109,16 +106,7 @@ export default async function EspacioPage({ params }: Props) {
             <Link href={rutaMunicipio(e.pais_code, e.municipio_slug)} className="table-link">{e.municipio}</Link>
           </nav>
 
-          <div className="esp-cabecera">
-            {foto && <Image src={foto} alt={`${e.nombre}`} fill priority sizes="(max-width: 900px) 100vw, 860px" />}
-          </div>
-          {credito
-            ? (
-              <p className="esp-credito">
-                <a href={credito.fuente} target="_blank" rel="noopener">{textoCredito(credito)}</a>
-              </p>
-            )
-            : <div style={{ height: '12px' }} />}
+          <CabeceraEspacio espacio={e} />
 
           <article className="account-card">
             <p className="esp-tarjeta-tipo">{etiquetaTipo(e.tipo)}</p>
