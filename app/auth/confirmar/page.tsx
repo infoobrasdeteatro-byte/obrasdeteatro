@@ -1,18 +1,24 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import BrandIcon from '@/components/brand/BrandIcon'
+import Turnstile, { type TurnstileControl } from '@/components/seguridad/Turnstile'
 
 /**
  * Pedir un enlace de confirmación nuevo. El del registro caduca; sin esta
  * página, una cuenta sin confirmar no tenía forma de activarse.
+ *
+ * Con Cloudflare Turnstile (mismo componente que Proscenio): el servidor lo
+ * comprueba y limita los envíos por conexión.
  */
 export default function ConfirmarCorreoPage() {
   const [email, setEmail] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [enviado, setEnviado] = useState(false)
   const [error, setError] = useState('')
+  const [token, setToken] = useState('')
+  const turnstile = useRef<TurnstileControl>(null)
 
   useEffect(() => {
     const e = new URLSearchParams(window.location.search).get('email')
@@ -24,7 +30,7 @@ export default function ConfirmarCorreoPage() {
     setEnviando(true); setError('')
     try {
       const r = await fetch('/api/auth/reenviar-confirmacion', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, turnstile: token }),
       })
       const d = await r.json().catch(() => ({}))
       if (d.ok) setEnviado(true)
@@ -32,6 +38,8 @@ export default function ConfirmarCorreoPage() {
     } catch {
       setError('No se pudo enviar. Comprueba tu conexión e inténtalo de nuevo.')
     }
+    // El token de Turnstile es de un solo uso.
+    turnstile.current?.reiniciar()
     setEnviando(false)
   }
 
@@ -61,7 +69,8 @@ export default function ConfirmarCorreoPage() {
             </p>
             <form onSubmit={enviar} className="auth-form">
               <input type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} required className="ds-input" autoComplete="email" />
-              <button type="submit" disabled={enviando} className="ds-btn-primary" style={{ marginTop: '4px' }}>
+              <Turnstile ref={turnstile} onToken={setToken} />
+              <button type="submit" disabled={enviando || !token} className="ds-btn-primary" style={{ marginTop: '4px' }}>
                 {enviando ? 'Enviando…' : 'Enviarme un enlace nuevo'}
               </button>
             </form>

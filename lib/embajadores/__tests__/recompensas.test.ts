@@ -69,7 +69,7 @@ describe('escalera del embajador', () => {
 })
 
 describe('correo al subir de escalón', () => {
-  const base: AvisoEmbajador = { recompensaId: 'x', para: 'a@b.es', nombre: 'Lucía Pérez', genero: 'f', escalon: 5, puntos: 6, hasta: '2027-04-28T10:00:00+00:00' }
+  const base: AvisoEmbajador = { recompensaId: 'x', profileId: '00000000-0000-4000-8000-000000000001', para: 'a@b.es', nombre: 'Lucía Pérez', genero: 'f', escalon: 5, puntos: 6, hasta: '2027-04-28T10:00:00+00:00' }
 
   it('sale de no-reply y cuenta la recompensa y el nuevo fin de la membresía', () => {
     expect(REMITENTE_EMBAJADORES).toBe('ObrasDeTeatro® <no-reply@obrasdeteatro.com>')

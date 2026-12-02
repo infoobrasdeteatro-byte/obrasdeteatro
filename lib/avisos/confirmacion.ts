@@ -5,6 +5,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { RESPONDER_A_AVISO_PERFIL, REMITENTE_AVISO_PERFIL } from './perfil-incompleto'
+import { bajaParaCorreo, conPieDeBaja, perfilesDeBaja } from '@/lib/correo/bajas'
 
 export const ASUNTO_CONFIRMACION = 'Confirma tu correo para activar tu cuenta en ObrasDeTeatro®'
 export const URL_CONFIRMAR = 'https://www.obrasdeteatro.com/auth/confirmar'
@@ -56,7 +57,8 @@ export type PendienteConfirmar = { id: string; nombre: string; email: string; re
 
 /**
  * Cuentas activas, sin confirmar, que no son internas (@obrasdeteatro.com) ni
- * están excluidas a mano y que aún no han recibido el recordatorio.
+ * están excluidas a mano ni dadas de baja de este recordatorio, y que aún no
+ * lo han recibido.
  */
 export async function cargarPendientesConfirmar(servicio: SupabaseClient): Promise<{ pendientes: PendienteConfirmar[]; yaEnviados: number }> {
   const sinConfirmar: { id: string; email: string; created_at: string }[] = []
@@ -81,6 +83,7 @@ export async function cargarPendientesConfirmar(servicio: SupabaseClient): Promi
     if (r.error) throw new Error(`recordatorio: no se pudieron leer los datos: ${r.error.message}`)
   }
   const fuera = new Set(((excluidos.data ?? []) as { profile_id: string }[]).map(r => r.profile_id))
+  for (const id of await perfilesDeBaja(servicio, 'confirmar_cuenta')) fuera.add(id)
   const yaEnviado = new Set(((enviados.data ?? []) as { profile_id: string }[]).map(r => r.profile_id))
   type P = { id: string; nombre: string | null; apellidos: string | null; nombre_artistico: string | null }
   const porId = new Map(((perfiles.data ?? []) as P[]).map(p => [p.id, p]))
@@ -102,7 +105,21 @@ export async function cargarPendientesConfirmar(servicio: SupabaseClient): Promi
   return { pendientes, yaEnviados }
 }
 
-type Correo = { para: string; nombre: string }
+type Correo = { profileId: string; para: string; nombre: string }
+
+/** Un correo del lote, con la baja de este recordatorio (enlace y List-Unsubscribe). */
+export function correoConfirmacion(c: Correo) {
+  const baja = bajaParaCorreo(c.profileId, 'confirmar_cuenta')
+  return {
+    from: REMITENTE_AVISO_PERFIL,
+    reply_to: RESPONDER_A_AVISO_PERFIL,
+    to: c.para,
+    subject: ASUNTO_CONFIRMACION,
+    html: conPieDeBaja(htmlConfirmacion(c.nombre, c.para), baja),
+    text: baja ? `${textoConfirmacion(c.nombre, c.para)}\n\n${baja.texto}` : textoConfirmacion(c.nombre, c.para),
+    ...(baja ? { headers: baja.headers } : {}),
+  }
+}
 
 /** Hasta 100 por petición (lotes de Resend). Nunca lanza. */
 export async function enviarLoteConfirmacion(correos: Correo[], fetcher: typeof fetch = fetch): Promise<boolean> {
@@ -113,14 +130,7 @@ export async function enviarLoteConfirmacion(correos: Correo[], fetcher: typeof 
     const res = await fetcher('https://api.resend.com/emails/batch', {
       method: 'POST',
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(correos.map(c => ({
-        from: REMITENTE_AVISO_PERFIL,
-        reply_to: RESPONDER_A_AVISO_PERFIL,
-        to: c.para,
-        subject: ASUNTO_CONFIRMACION,
-        html: htmlConfirmacion(c.nombre, c.para),
-        text: textoConfirmacion(c.nombre, c.para),
-      }))),
+      body: JSON.stringify(correos.map(correoConfirmacion)),
     })
     if (!res.ok) console.error('recordatorio: Resend respondió', res.status, await res.text().catch(() => ''))
     return res.ok

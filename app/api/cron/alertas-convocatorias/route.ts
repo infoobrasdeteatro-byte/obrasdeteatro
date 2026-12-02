@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { createServiceClient } from '@/lib/supabase/service'
+import { RESPONDER_A } from '@/lib/correo/remitente'
 import {
   PLANES_CON_ALERTAS,
   REMITENTE,
@@ -185,6 +186,7 @@ async function enviar(para: string, asuntoCorreo: string, html: string, token: s
       headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         from: REMITENTE,
+        reply_to: RESPONDER_A,
         to: para,
         subject: asuntoCorreo,
         html,
