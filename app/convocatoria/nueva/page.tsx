@@ -28,7 +28,7 @@ export default async function NuevaConvocatoriaPage() {
   const supabase = await createClient()
 
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/auth/login')
+  if (!user) redirect('/auth/registro?next=%2Fconvocatoria%2Fnueva')
 
   const { data: perfil } = await supabase
     .from('profiles')

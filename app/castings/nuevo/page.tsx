@@ -23,7 +23,7 @@ export default async function CrearCastingPage() {
   const supabase = await createClient()
 
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/auth/login')
+  if (!user) redirect('/auth/registro?next=%2Fcastings%2Fnuevo')
 
   const { data: perfil } = await supabase
     .from('profiles')
@@ -33,20 +33,36 @@ export default async function CrearCastingPage() {
 
   const plan = perfil?.plan ?? 'gratuito'
 
+  // Plan gratuito: 1 casting al mes, revisado por la Redacción. La regla la
+  // impone castings_sync_estado(); aquí solo se cuenta para avisar antes.
+  let avisoGratuito: React.ReactNode = null
   if (plan === 'gratuito') {
-    return (
-      <Marco titulo="Nuevo casting">
-        <div className="obras-empty">
-          <p className="obras-empty-text">
-            Publicar castings forma parte de los planes de pago. Con tu plan gratuito puedes
-            explorar el directorio y gestionar tus obras, pero no abrir castings.
-          </p>
-          <Link href="/precios" className="ds-btn-primary"
-            style={{ width: 'auto', display: 'inline-flex', padding: '10px 24px' }}>
-            Ver planes →
-          </Link>
+    const { data: cupo } = await supabase.rpc('mi_cupo_castings')
+    const { publicados_mes = 0, en_revision = 0 } = cupo?.[0] ?? {}
+    if (publicados_mes >= 1 || en_revision >= 1) {
+      return (
+        <Marco titulo="Nuevo casting">
+          <div className="obras-empty">
+            <p className="obras-empty-text">
+              {en_revision >= 1
+                ? 'Ya tienes un casting en revisión. Cuando lo revisemos podrás preparar el siguiente.'
+                : 'Ya has publicado tu casting gratis de este mes. Podrás publicar otro el mes que viene, o sin esperar con un plan de pago.'}
+            </p>
+            <Link href="/precios" className="ds-btn-primary"
+              style={{ width: 'auto', display: 'inline-flex', padding: '10px 24px' }}>
+              Ver planes →
+            </Link>
+          </div>
+        </Marco>
+      )
+    }
+    avisoGratuito = (
+      <div className="ds-status-banner ds-status-banner--draft" style={{ marginBottom: '20px' }}>
+        <div>
+          <div className="ds-status-title">Con tu plan gratuito: 1 casting al mes</div>
+          <div className="ds-status-hint">La Redacción lo revisa antes de publicarlo. Con un plan de pago se publican al momento.</div>
         </div>
-      </Marco>
+      </div>
     )
   }
 
@@ -60,6 +76,7 @@ export default async function CrearCastingPage() {
 
   return (
     <Marco titulo="Nuevo casting">
+      {avisoGratuito}
       <CastingForm userId={user.id} categorias={categorias ?? []} />
     </Marco>
   )

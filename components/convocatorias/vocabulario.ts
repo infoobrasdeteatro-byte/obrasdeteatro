@@ -25,13 +25,21 @@ export const CATEGORIAS = [
 export type CategoriaConvocatoria = (typeof CATEGORIAS)[number]['value']
 
 /**
+ * «Casting» solo llega desde la importación de Make (siempre en revisión).
+ * No se ofrece en el formulario de las personas ni en sus alertas; sí en el
+ * filtro público y en la edición de moderación.
+ */
+export const CATEGORIA_CASTING = { value: 'casting', label: 'Casting o audición' } as const
+export const CATEGORIAS_CON_CASTING = [...CATEGORIAS, CATEGORIA_CASTING] as const
+
+/**
  * Traduce el valor guardado a su etiqueta. Un valor desconocido se devuelve
  * tal cual en vez de desaparecer: si alguien amplía el CHECK y olvida esta
  * lista, se ve en pantalla en lugar de quedar en blanco.
  */
 export function etiquetaCategoria(valor: string | null): string {
   if (!valor) return 'Sin categorizar'
-  return CATEGORIAS.find(c => c.value === valor)?.label ?? valor
+  return CATEGORIAS_CON_CASTING.find(c => c.value === valor)?.label ?? valor
 }
 
 /**

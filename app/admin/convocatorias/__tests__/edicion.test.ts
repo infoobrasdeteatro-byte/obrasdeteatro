@@ -23,7 +23,9 @@ describe('edición de una convocatoria de la Redacción', () => {
 
   it('país fuera del ámbito o categoría desconocida: no se admite', () => {
     expect(validarEdicion({ ...CAMPOS, pais_code: 'US' }, AHORA)).toMatch(/país/)
-    expect(validarEdicion({ ...CAMPOS, category: 'casting' }, AHORA)).toMatch(/categoría/)
+    expect(validarEdicion({ ...CAMPOS, category: 'audicion' }, AHORA)).toMatch(/categoría/)
+    // «casting» llega desde Make y moderación puede editarla.
+    expect(validarEdicion({ ...CAMPOS, category: 'casting' }, AHORA)).toBeNull()
   })
 
   it('el UPDATE nunca lleva estado y guarda la fecha como fin del día en Madrid', () => {

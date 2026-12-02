@@ -8,6 +8,7 @@ import BrandIcon from '@/components/brand/BrandIcon'
 import { translateAuthError } from '@/lib/auth-errors'
 import { safeNextPath, withNext } from '@/lib/auth/next-param'
 import ContextoReclamar from '@/components/espacios/ContextoReclamar'
+import ContextoPublicar from '@/components/publicar/ContextoPublicar'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
@@ -61,6 +62,7 @@ export default function LoginPage() {
       </Link>
       <div className="auth-card">
         <ContextoReclamar next={next} variante="login" />
+        <ContextoPublicar next={next} variante="login" />
         <h1 className="auth-title">Iniciar sesión</h1>
         <p className="auth-tagline">El ecosistema digital del teatro en español.</p>
         <form onSubmit={handleLogin} className="auth-form">

@@ -11,8 +11,10 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
+// Castings activos a la vez por plan (castings_sync_estado). El gratuito
+// tiene 1 al mes con revisión manual: se cuenta aparte.
 const LIMITES_POR_PLAN: Record<string, number | null> = {
-  gratuito: 0,
+  gratuito: 1,
   premium: 3,
   destacado: 10,
   empresas: null,
@@ -61,12 +63,10 @@ export default async function MisCastingsPage() {
               </span>
             </div>
             <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-              {plan !== 'gratuito' && (
-                <Link href="/castings/nuevo" className="ds-btn-primary"
-                  style={{ width: 'auto', padding: '10px 20px', fontSize: '13px' }}>
-                  + Nuevo casting
-                </Link>
-              )}
+              <Link href="/castings/nuevo" className="ds-btn-primary"
+                style={{ width: 'auto', padding: '10px 20px', fontSize: '13px' }}>
+                + Nuevo casting
+              </Link>
             </div>
           </div>
 
@@ -90,9 +90,9 @@ export default async function MisCastingsPage() {
           {plan === 'gratuito' && (
             <div className="ds-status-banner ds-status-banner--draft" style={{ marginBottom: '20px' }}>
               <div>
-                <div className="ds-status-title">Tu plan no incluye la publicación de castings</div>
+                <div className="ds-status-title">Con tu plan gratuito: 1 casting al mes</div>
                 <div className="ds-status-hint">
-                  Puedes seguir viendo los que ya tengas, pero no crear nuevos.
+                  La Redacción lo revisa antes de publicarlo. Con un plan de pago publicas más y al momento.
                 </div>
               </div>
               <Link href="/precios" className="ds-btn-secondary"

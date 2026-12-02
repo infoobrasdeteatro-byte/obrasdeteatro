@@ -620,6 +620,7 @@ function mensajeDeError(mensaje?: string): string {
   if (!mensaje) return 'No se pudo guardar. Inténtalo de nuevo.'
 
   if (mensaje.includes('Límite de castings activos')) return mensaje
+  if (mensaje.includes('plan Gratuito permite 1 casting al mes') || mensaje.includes('Ya tienes un casting en revisión')) return mensaje
 
   if (mensaje.includes('row-level security')) {
     return 'Tu plan actual no permite crear castings. Revisa tu plan para publicarlos.'

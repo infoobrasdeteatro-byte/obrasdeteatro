@@ -17,6 +17,7 @@ const estado = {
   guardadas: new Map<string, string>(),
   inserts: [] as Fila[],
   siguienteId: 1,
+  descartes: [] as Fila[],
 }
 
 const clave = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, '')
@@ -69,6 +70,9 @@ vi.mock('@/lib/supabase/service', () => ({
           }),
         }
       }
+      if (tabla === 'convocatorias_descartes') {
+        return { insert: (filas: Fila[]) => { estado.descartes.push(...filas); return Promise.resolve({ error: null }) } }
+      }
       throw new Error(`Tabla inesperada: ${tabla}`)
     },
     rpc: (_fn: string, args: { p_url: string }) => Promise.resolve({ data: args.p_url, error: null }),
@@ -105,6 +109,7 @@ function convocatoria(extra: Fila = {}): Fila {
 }
 
 beforeEach(() => {
+  estado.descartes = []
   process.env.CONVOCATORIAS_IMPORT_SECRET = SECRETO
   estado.redaccion = REDACCION_ID
   estado.guardadas = new Map()
@@ -131,16 +136,18 @@ describe('POST /api/convocatorias/import — autenticación y sobre', () => {
     expect(res.status).toBe(401)
   })
 
-  it('cuerpo de más de 64 KB: 413', async () => {
-    const enorme = { lote: 'L1', convocatorias: [convocatoria({ resumen: 'x'.repeat(70 * 1024) })] }
+  it('cuerpo de más de 256 KB: 413', async () => {
+    const enorme = { lote: 'L1', convocatorias: [convocatoria({ resumen: 'x'.repeat(260 * 1024) })] }
     const res = await POST(peticion(enorme))
     expect(res.status).toBe(413)
     expect(estado.inserts).toHaveLength(0)
   })
 
-  it('más de 10 convocatorias: 400', async () => {
-    const res = await POST(peticion({ lote: 'L1', convocatorias: Array.from({ length: 11 }, () => convocatoria()) }))
-    expect(res.status).toBe(400)
+  it('más de 25 convocatorias: 400; 25 sí caben', async () => {
+    expect((await POST(peticion({ lote: 'L1', convocatorias: Array.from({ length: 26 }, () => convocatoria()) }))).status).toBe(400)
+    const res = await POST(peticion({ lote: 'L1', convocatorias: Array.from({ length: 25 }, (_, i) => convocatoria({ url_bases: `https://c.org/bases-${i}` })) }))
+    expect(res.status).toBe(200)
+    expect(estado.inserts).toHaveLength(25)
   })
 
   it('JSON no válido: 400', async () => {
@@ -222,7 +229,7 @@ describe('POST /api/convocatorias/import — resultados por convocatoria', () =>
   })
 
   it.each([
-    ['categoria', { categoria: 'casting' }],
+    ['categoria', { categoria: 'audicion' }],
     ['pais_code', { pais_code: 'US' }],
     ['entidad_convocante', { entidad_convocante: '' }],
     ['fecha_limite', { fecha_limite: '31/12/2099' }],
@@ -257,5 +264,55 @@ describe('POST /api/convocatorias/import — autopublicación BDNS (decide el tr
       convocatorias: [convocatoria({ pais_code: 'AR', url_bases: 'https://ejemplo.com.ar/bases' })],
     }))
     expect((await res.json()).resultados[0]).toMatchObject({ resultado: 'creada', estado: 'pendiente_revision' })
+  })
+})
+
+describe('tipo casting y registro de descartes', () => {
+  it('acepta el tipo casting y entra en revisión aunque venga de BDNS', async () => {
+    const res = await POST(peticion({ lote: 'GALERTAS-2026-12-03', convocatorias: [convocatoria({ categoria: 'casting' })] }))
+    expect((await res.json()).resultados[0]).toMatchObject({ resultado: 'creada', estado: 'pendiente_revision' })
+    expect(estado.inserts[0]).toMatchObject({ category: 'casting', estado: 'pendiente_revision' })
+  })
+
+  it('guarda lo que la web rechaza (duplicada, vencida, inválida) con fuente, título, enlace y motivo', async () => {
+    await POST(peticion({ lote: 'GALERTAS-2026-12-03', convocatorias: [convocatoria({ url_bases: 'https://c.org/una' })] }))
+    estado.descartes = []
+    await POST(peticion({
+      lote: 'GALERTAS-2026-12-03',
+      convocatorias: [
+        convocatoria({ url_bases: 'https://c.org/una', titulo: 'Repetida' }),
+        convocatoria({ url_bases: 'https://c.org/dos', titulo: 'Sin entidad', entidad_convocante: '' }),
+        convocatoria({ url_bases: 'https://c.org/tres', titulo: 'Pasada', fecha_limite: '2020-01-01' }),
+      ],
+    }))
+    expect(estado.descartes.map(d => [d.quien, d.fuente, d.motivo, d.titulo, d.url])).toEqual([
+      ['web', 'GALERTAS', 'duplicada', 'Repetida', 'https://c.org/una'],
+      ['web', 'GALERTAS', 'invalida', 'Sin entidad', 'https://c.org/dos'],
+      ['web', 'GALERTAS', 'vencida', 'Pasada', 'https://c.org/tres'],
+    ])
+    expect(estado.descartes[1].detalle).toContain('entidad_convocante')
+  })
+
+  it('guarda los descartados que informa Make, aunque no haya ninguna convocatoria', async () => {
+    const res = await POST(peticion({
+      lote: 'GALERTAS-2026-12-03',
+      convocatorias: [],
+      descartados: [
+        { titulo: 'Ganadores del festival', url: 'https://n.ar/ganadores', motivo: 'resultado_o_noticia' },
+        { titulo: 'Taller de verano', url: 'https://n.ar/taller', motivo: 'algo raro' },
+        { motivo: 'no_escenica' },
+      ],
+    }))
+    expect(res.status).toBe(200)
+    expect((await res.json()).descartados).toBe(2)
+    expect(estado.descartes.map(d => [d.quien, d.motivo, d.titulo])).toEqual([
+      ['make', 'resultado_o_noticia', 'Ganadores del festival'],
+      ['make', 'otro', 'Taller de verano'],
+    ])
+    expect(estado.descartes[1].detalle).toBe('algo raro')
+  })
+
+  it('un lote sin convocatorias ni descartados sigue siendo un 400', async () => {
+    expect((await POST(peticion({ lote: 'L1', convocatorias: [] }))).status).toBe(400)
   })
 })
