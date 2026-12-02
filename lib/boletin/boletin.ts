@@ -18,8 +18,20 @@ export const REMITENTE_DIRECCION = 'boletin@obrasdeteatro.com'
 export const RESPONDER_A = 'hola@obrasdeteatro.com'
 export const PLANES_DE_PAGO: ReadonlySet<string> = new Set(['premium', 'destacado', 'empresas'])
 export const MAX_POR_SECCION = 6
-/** Reenvío del correo de confirmación como mucho una vez por hora. */
-export const ESPERA_REENVIO_MS = 60 * 60 * 1000
+/** Correo de confirmación a una misma dirección como mucho una vez cada 24 horas (antirrobots). */
+export const ESPERA_REENVIO_MS = 24 * 60 * 60 * 1000
+/** Altas como mucho por conexión (hash de la IP) y hora (antirrobots). */
+export const MAX_ALTAS_POR_IP_HORA = 3
+
+/**
+ * Hash de la IP para el límite de altas: HMAC-SHA256 con un secreto del
+ * servidor (el mismo que el de las sugerencias de espacios), con su propio
+ * prefijo para que los dos contadores no se mezclen. Nunca se guarda la IP.
+ */
+export function hashIpBoletin(ip: string, secreto: string | undefined = process.env.SUGERENCIAS_IP_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY): string {
+  if (!secreto) throw new Error('Falta SUGERENCIAS_IP_SECRET (o SUPABASE_SERVICE_ROLE_KEY) para el hash de la IP')
+  return createHmac('sha256', secreto).update(`boletin-altas:${ip}`).digest('hex')
+}
 
 
 // ── Correo ──────────────────────────────────────────────────────────────────

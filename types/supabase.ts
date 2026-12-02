@@ -4650,6 +4650,7 @@ export type Database = {
         }[]
       }
       estado_conexion: { Args: { p_perfil: string }; Returns: { estado: string; solicitud: string | null }[] }
+      boletin_registrar_alta_ip: { Args: { p_ip_hash: string; p_maximo?: number }; Returns: boolean }
       registrar_actividad: { Args: never; Returns: undefined }
       puede_escribir: { Args: { p_perfil: string }; Returns: string }
       enviar_mensaje: { Args: { p_perfil: string; p_texto: string }; Returns: { conversacion: string | null; resultado: string }[] }
