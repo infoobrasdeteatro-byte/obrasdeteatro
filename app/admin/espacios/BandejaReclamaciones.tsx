@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
+import { resolverReclamacion } from './acciones'
 import { fechaHora } from '@/components/shared/formato'
 
 export type ReclamacionAdmin = {
@@ -23,7 +23,8 @@ export type ReclamacionAdmin = {
  * espacio con el perfil de quien reclamó. Rechazar solo cambia el estado.
  *
  * Con la sesión del moderador (política «Moderación gestiona
- * reclamaciones»). Antes de aprobar hay que comprobar por otro canal que la
+ * reclamaciones»), en la acción de servidor resolverReclamacion, que al
+ * aprobar avisa a la persona por correo. Antes de aprobar hay que comprobar por otro canal que la
  * persona gestiona el espacio: aquí solo se registra la decisión.
  */
 export default function BandejaReclamaciones({ inicial }: { inicial: ReclamacionAdmin[] }) {
@@ -47,20 +48,17 @@ export default function BandejaReclamaciones({ inicial }: { inicial: Reclamacion
     setError('')
     setAviso('')
     setOcupado(r.id)
-    const { data, error: err } = await createClient()
-      .from('espacios_reclamaciones')
-      .update({ estado })
-      .eq('id', r.id)
-      .eq('estado', 'pendiente')
-      .select('id, estado, resuelta_at')
+    const res = await resolverReclamacion(r.id, estado)
     setOcupado(null)
-    if (err) { setError(err.message); return }
-    if (!data || data.length === 0) { setError('Ya no estaba pendiente: recarga la página.'); return }
+    if ('error' in res) { setError(res.error); return }
 
-    setLista(l => l.map(x => (x.id === r.id ? { ...x, estado, resuelta_at: data[0].resuelta_at } : x)))
-    setAviso(estado === 'aprobada'
-      ? `Aprobada: «${nombre}» queda gestionado por ${r.persona?.nombre ?? 'quien lo reclamó'}. Avísale por correo.`
-      : `Rechazada la reclamación de «${nombre}».`)
+    setLista(l => l.map(x => (x.id === r.id ? { ...x, estado, resuelta_at: res.resuelta_at } : x)))
+    const quien = r.persona?.nombre ?? 'quien lo reclamó'
+    setAviso(estado === 'rechazada'
+      ? `Rechazada la reclamación de «${nombre}».`
+      : res.correo === 'enviado'
+        ? `Aprobada: «${nombre}» queda gestionado por ${quien}. Le hemos enviado un correo con el enlace a su ficha.`
+        : `Aprobada: «${nombre}» queda gestionado por ${quien}. No se pudo enviar el correo automático: escríbele tú.`)
     router.refresh()
   }
 

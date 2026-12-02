@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { validarMensajeReclamacion } from '@/lib/espacios/espacios'
 import { enviarAvisoReclamacion } from '@/lib/espacios/aviso-reclamacion'
+import { correoReclamacionRecibida, enviarCorreoResponsable } from '@/lib/espacios/correo-responsable'
 
 /**
  * POST /api/espacios/reclamaciones — «¿Gestionas este espacio? Reclámalo».
@@ -12,7 +13,8 @@ import { enviarAvisoReclamacion } from '@/lib/espacios/aviso-reclamacion'
  * publicado. El índice único parcial impide una segunda pendiente para el
  * mismo espacio (23505 → 409).
  *
- * Después avisa por correo a moderación. Si el correo falla, la reclamación
+ * Después confirma por correo a la persona («la revisamos en 48 h») y avisa a
+ * moderación. Si el correo falla, la reclamación
  * ya está guardada y aparece en /admin/espacios: se registra el fallo y se
  * responde igualmente que se ha recibido.
  */
@@ -73,6 +75,13 @@ export async function POST(req: NextRequest) {
     mensaje,
   })
   if (!envio.ok) console.error('espacios/reclamaciones: aviso no enviado:', envio.error)
+
+  if (user.email) {
+    const confirmacion = await enviarCorreoResponsable(user.email, correoReclamacionRecibida({
+      para: user.email, nombre, espacioNombre: espacio.nombre, espacioSlug: espacio.slug,
+    }))
+    if (!confirmacion.ok) console.error('espacios/reclamaciones: confirmación no enviada:', confirmacion.error)
+  }
 
   return NextResponse.json({ ok: true }, { status: 201 })
 }

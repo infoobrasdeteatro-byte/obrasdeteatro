@@ -40,6 +40,15 @@ vi.mock('@/lib/espacios/aviso-reclamacion', () => ({
   },
 }))
 
+const confirmacion = vi.hoisted(() => ({ resultado: { ok: true } as { ok: true } | { ok: false; error: string }, llamadas: [] as { para: string; asunto: string }[] }))
+vi.mock('@/lib/espacios/correo-responsable', async (original) => ({
+  ...(await original<typeof import('@/lib/espacios/correo-responsable')>()),
+  enviarCorreoResponsable: async (para: string, correo: { asunto: string }) => {
+    confirmacion.llamadas.push({ para, asunto: correo.asunto })
+    return confirmacion.resultado
+  },
+}))
+
 import { POST } from '../route'
 
 const ESPACIO_ID = '0b5c6d7e-1234-4abc-9def-0123456789ab'
@@ -59,6 +68,8 @@ beforeEach(() => {
   estado.insertado = null
   envio.resultado = { ok: true }
   envio.llamadas = []
+  confirmacion.resultado = { ok: true }
+  confirmacion.llamadas = []
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 
@@ -95,11 +106,24 @@ describe('POST /api/espacios/reclamaciones', () => {
     }])
   })
 
+  it('confirma por correo a la persona que reclama', async () => {
+    const res = await POST(peticion({ espacio_id: ESPACIO_ID, mensaje: 'Directora, 600000000' }))
+    expect(res.status).toBe(201)
+    expect(confirmacion.llamadas).toEqual([{ para: 'ana@leal.es', asunto: 'Hemos recibido tu solicitud para gestionar «Teatro Leal»' }])
+  })
+
+  it('si la confirmación falla, la reclamación sigue guardada (201)', async () => {
+    confirmacion.resultado = { ok: false, error: 'Resend respondió 500' }
+    expect((await POST(peticion({ espacio_id: ESPACIO_ID, mensaje: 'Directora, 600000000' }))).status).toBe(201)
+    expect(estado.insertado).not.toBeNull()
+  })
+
   it('ya tiene una pendiente (índice único): 409 y sin correo', async () => {
     estado.errorInsert = { code: '23505', message: 'duplicate key value violates unique constraint "espacios_reclamaciones_una_pendiente"' }
     const res = await POST(peticion({ espacio_id: ESPACIO_ID, mensaje: 'Directora, 600000000' }))
     expect(res.status).toBe(409)
     expect(envio.llamadas).toHaveLength(0)
+    expect(confirmacion.llamadas).toHaveLength(0)
   })
 
   it('la RLS la rechaza por otro motivo: 500 genérico', async () => {

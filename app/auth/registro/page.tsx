@@ -8,6 +8,7 @@ import EsperaConfirmacion from '@/components/auth/EsperaConfirmacion'
 import { translateAuthError } from '@/lib/auth-errors'
 import { PASSWORD_POLICY, PASSWORD_HINT } from '@/lib/auth/password-policy'
 import { safeNextPath } from '@/lib/auth/next-param'
+import ContextoReclamar from '@/components/espacios/ContextoReclamar'
 import { GRUPOS_PROFESIONES, PROFESIONES, TIPOS_ORGANIZACION } from '@/lib/perfiles/profesiones'
 import { createClient } from '@/lib/supabase/client'
 import { distintivo, leerCodigoElenco } from '@/lib/elenco/textos'
@@ -212,6 +213,7 @@ export default function RegistroPage() {
         {esperando ? (
           <EsperaConfirmacion email={esperando.email} password={esperando.password} next={next} />
         ) : (<>
+        <ContextoReclamar next={next} variante="registro" />
         <h1 className="auth-title">Crear cuenta</h1>
         <p className="auth-tagline">Únete al ecosistema del teatro en español. Siempre gratis.</p>
         {invitado && (

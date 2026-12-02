@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import TopNav from '@/components/design-system/TopNav'
+import AccesoReclamar from '@/components/espacios/AccesoReclamar'
 import AtribucionEspacios from '@/components/espacios/AtribucionEspacios'
 import CabeceraEspacio from '@/components/espacios/CabeceraEspacio'
 import MapaDiferido from '@/components/espacios/MapaDiferido'
@@ -114,6 +115,7 @@ export default async function EspacioPage({ params }: Props) {
             <p style={{ fontSize: '14px', color: 'var(--muted)', marginTop: '6px' }}>
               {[e.municipio, e.isla, e.region !== e.municipio ? e.region : null, pais].filter(Boolean).join(' · ')}
             </p>
+            {!e.verificado && <AccesoReclamar slug={e.slug} />}
             {e.verificado && <p style={{ marginTop: '10px' }}><span className="esp-sello">Ficha verificada</span></p>}
 
             <ProgramacionSala fichas={programacion.fichas} entradas={programacion.entradas} nombreSala={e.nombre} />
@@ -194,7 +196,7 @@ export default async function EspacioPage({ params }: Props) {
             </section>
 
             <section className="esp-bloque" aria-label="Sugerir una corrección">
-              <SugerirCorreccion espacioId={e.id} />
+              <SugerirCorreccion espacioId={e.id} slug={e.slug} />
             </section>
           </article>
 

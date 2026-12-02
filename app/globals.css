@@ -3105,6 +3105,11 @@ a.eco-stat-card { display: block; }
 .esp-pestanas { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
 .esp-pestana { background: none; border: none; border-bottom: 2px solid transparent; padding: 8px 12px; font-size: 14px; color: var(--muted); cursor: pointer; font-family: var(--sans); }
 .esp-pestana[aria-selected="true"] { color: var(--black); border-bottom-color: var(--black); font-weight: 600; }
+.esp-acceso-reclamar { margin-top: 8px; font-size: 13px; }
+#reclamar { scroll-margin-top: 180px; }
+.esp-contexto-reclamar { background: var(--subtle); border-radius: 10px; padding: 14px 16px; margin-bottom: 20px; text-align: left; }
+.esp-contexto-reclamar-titulo { font-family: var(--serif); font-size: 18px; color: var(--black); line-height: 1.3; margin-bottom: 4px; }
+.esp-contexto-reclamar-texto { font-size: 13px; color: var(--text); line-height: 1.5; }
 .esp-trampa { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 
 /* ── Mediateca ─────────────────────────────────────────────────────────── */

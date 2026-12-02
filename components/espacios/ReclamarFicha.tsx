@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { loginUrlWithNext } from '@/lib/auth/next-param'
+import { medirEvento, siNo } from '@/lib/analitica-eventos'
+import { registroParaReclamar } from '@/lib/espacios/reclamar'
 import { ANCLA_RECLAMAR, MAX_MENSAJE, validarMensajeReclamacion } from '@/lib/espacios/espacios'
 
 type Estado = 'cerrado' | 'abierto' | 'enviando' | 'enviado'
@@ -13,8 +15,8 @@ type Estado = 'cerrado' | 'abierto' | 'enviando' | 'enviado'
  *
  * La ficha es estática (cacheada): no sabe quién la mira. La sesión se mira
  * aquí, en el navegador, al pulsar:
- *   - sin sesión → login, que vuelve a la ficha con #reclamar y el formulario
- *     ya abierto;
+ *   - sin sesión → registro (con «Ya tengo cuenta» como segunda opción), que
+ *     vuelve a la ficha con #reclamar y el formulario ya abierto;
  *   - con sesión → formulario corto (cargo y forma de contacto) que llama a
  *     POST /api/espacios/reclamaciones.
  */
@@ -27,10 +29,12 @@ export default function ReclamarFicha({ espacioId, slug }: { espacioId: string; 
   const abrir = async () => {
     setError('')
     const { data: { user } } = await createClient().auth.getUser()
+    medirEvento('claim_click', { espacio: slug, origen: 'bloque', sesion: siNo(Boolean(user)) })
     if (!user) {
-      router.push(loginUrlWithNext(`/espacios/${slug}#${ANCLA_RECLAMAR}`))
+      router.push(registroParaReclamar(slug))
       return
     }
+    medirEvento('claim_form_open', { espacio: slug, origen: 'boton' })
     setEstado('abierto')
   }
 
@@ -38,9 +42,13 @@ export default function ReclamarFicha({ espacioId, slug }: { espacioId: string; 
   useEffect(() => {
     if (window.location.hash !== `#${ANCLA_RECLAMAR}`) return
     createClient().auth.getUser().then(({ data: { user } }) => {
-      if (user) setEstado(e => (e === 'cerrado' ? 'abierto' : e))
+      if (!user) return
+      setEstado(e => {
+        if (e === 'cerrado') medirEvento('claim_form_open', { espacio: slug, origen: 'vuelta' })
+        return e === 'cerrado' ? 'abierto' : e
+      })
     })
-  }, [])
+  }, [slug])
 
   const enviar = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -64,6 +72,7 @@ export default function ReclamarFicha({ espacioId, slug }: { espacioId: string; 
         setEstado('abierto')
         return
       }
+      medirEvento('claim_submit', { espacio: slug })
       setEstado('enviado')
     } catch {
       setError('No se pudo enviar la reclamación. Comprueba la conexión.')
@@ -74,7 +83,7 @@ export default function ReclamarFicha({ espacioId, slug }: { espacioId: string; 
   if (estado === 'enviado') {
     return (
       <div id={ANCLA_RECLAMAR} className="ds-alert-success" style={{ marginTop: '22px' }}>
-        Hemos recibido tu reclamación. El equipo la revisará y te escribirá para confirmar que gestionas el espacio.
+        Hemos recibido tu reclamación. Te hemos enviado un correo de confirmación: la revisamos en 48 h.
       </div>
     )
   }
