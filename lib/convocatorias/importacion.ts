@@ -10,8 +10,10 @@ import { normalizarDominio, PAISES_NOTICIAS } from '@/lib/noticias/importacion'
  * calls_sync_estado(), que es quien manda.
  */
 
-export const MAX_CONVOCATORIAS_POR_LOTE = 10
-export const MAX_BYTES_CUERPO = 64 * 1024
+export const MAX_CONVOCATORIAS_POR_LOTE = 25
+/** Artículos descartados por el modelo que se pueden informar en un lote. */
+export const MAX_DESCARTADOS_POR_LOTE = 200
+export const MAX_BYTES_CUERPO = 256 * 1024
 export const MAX_TITULO = 200
 export const MAX_RESUMEN = 600
 export const MAX_ENTIDAD = 200
@@ -20,8 +22,27 @@ export const MAX_DOTACION = 200
 export const MAX_LOTE = 100
 export const MAX_URL = 2000
 
-/** Las cinco categorías de calls_category_check. */
+/**
+ * Las cinco categorías que eligen las personas (formulario de alertas y de
+ * convocatorias). calls_category_check admite además «casting», que solo
+ * llega desde Make y siempre entra en revisión: ver CATEGORIAS_DE_MAKE.
+ */
 export const CATEGORIAS_IMPORTABLES: ReadonlySet<string> = new Set(['festival', 'premio', 'residencia', 'beca', 'ayuda'])
+/** Lo que acepta la importación desde Make (y la edición de moderación). */
+export const CATEGORIAS_DE_MAKE: ReadonlySet<string> = new Set([...CATEGORIAS_IMPORTABLES, 'casting'])
+
+/** Motivos con los que el modelo de Make informa de lo que descarta (convocatorias_descartes.motivo). */
+export const MOTIVOS_DESCARTE_MAKE: ReadonlySet<string> = new Set([
+  'no_es_convocatoria', 'no_escenica', 'sin_fecha_limite', 'cerrada', 'fuera_de_ambito',
+  'resultado_o_noticia', 'curso_o_empleo', 'duplicada_en_lote', 'otro',
+])
+
+/** «GALERTAS-2026-12-03» → «GALERTAS»: la fuente que se guarda con cada descarte. */
+export function fuenteDeLote(lote: string): string {
+  return (lote.split('-')[0] || lote).slice(0, 40).toUpperCase()
+}
+
+export type DescarteEntrante = { titulo: string | null; url: string | null; motivo: string; detalle: string | null }
 
 export const ZONA_HORARIA = 'Europe/Madrid'
 
@@ -39,7 +60,7 @@ export type ConvocatoriaEntrante = {
 }
 
 export type SobreValidado =
-  | { ok: true; lote: string; convocatorias: unknown[] }
+  | { ok: true; lote: string; convocatorias: unknown[]; descartados: DescarteEntrante[] }
   | { ok: false; error: string }
 
 export type ConvocatoriaValidada =
@@ -49,24 +70,53 @@ export type ConvocatoriaValidada =
 const esObjeto = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v)
 
-/** El sobre: { lote, convocatorias: [1..10] }. Si falla, el lote entero es un 400. */
+/**
+ * El sobre: { lote, convocatorias: [0..25], descartados?: [0..200] }, con al
+ * menos una de las dos listas no vacía. Si falla, el lote entero es un 400.
+ * Un descartado mal formado no tumba el lote: se ignora.
+ */
 export function validarSobre(cuerpo: unknown): SobreValidado {
   if (!esObjeto(cuerpo)) {
     return { ok: false, error: 'El cuerpo debe ser un objeto JSON con «lote» y «convocatorias».' }
   }
 
-  const { lote, convocatorias } = cuerpo
+  const { lote, convocatorias, descartados } = cuerpo
   if (typeof lote !== 'string' || lote.trim() === '' || lote.trim().length > MAX_LOTE) {
     return { ok: false, error: `«lote» debe ser un texto de 1 a ${MAX_LOTE} caracteres.` }
   }
-  if (!Array.isArray(convocatorias) || convocatorias.length === 0) {
-    return { ok: false, error: '«convocatorias» debe ser una lista con al menos una convocatoria.' }
+  if (!Array.isArray(convocatorias)) {
+    return { ok: false, error: '«convocatorias» debe ser una lista.' }
   }
   if (convocatorias.length > MAX_CONVOCATORIAS_POR_LOTE) {
     return { ok: false, error: `Como máximo ${MAX_CONVOCATORIAS_POR_LOTE} convocatorias por petición.` }
   }
+  if (descartados !== undefined && (!Array.isArray(descartados) || descartados.length > MAX_DESCARTADOS_POR_LOTE)) {
+    return { ok: false, error: `«descartados», si se envía, debe ser una lista de como máximo ${MAX_DESCARTADOS_POR_LOTE}.` }
+  }
+  const lista = (descartados ?? []).map(validarDescarte).filter((d): d is DescarteEntrante => d !== null)
+  if (convocatorias.length === 0 && lista.length === 0) {
+    return { ok: false, error: 'El lote no trae convocatorias ni descartados.' }
+  }
 
-  return { ok: true, lote: lote.trim(), convocatorias }
+  return { ok: true, lote: lote.trim(), convocatorias, descartados: lista }
+}
+
+const recortar = (v: unknown, max: number): string | null => {
+  if (typeof v !== 'string') return null
+  const t = v.trim().slice(0, max)
+  return t === '' ? null : t
+}
+
+/** Un descartado de Make: motivo del catálogo (si no, «otro») y textos recortados. */
+export function validarDescarte(item: unknown): DescarteEntrante | null {
+  if (!esObjeto(item)) return null
+  const motivoCrudo = typeof item.motivo === 'string' ? item.motivo.trim().toLowerCase() : ''
+  const motivo = MOTIVOS_DESCARTE_MAKE.has(motivoCrudo) ? motivoCrudo : 'otro'
+  const titulo = recortar(item.titulo, MAX_TITULO)
+  const url = recortar(item.url, MAX_URL)
+  if (!titulo && !url) return null
+  const detalle = recortar(item.detalle, 300) ?? (motivo === 'otro' && motivoCrudo ? motivoCrudo.slice(0, 100) : null)
+  return { titulo, url, motivo, detalle }
 }
 
 function textoAcotado(v: unknown, max: number): string | null {
@@ -111,8 +161,8 @@ export function validarConvocatoria(item: unknown): ConvocatoriaValidada {
   if (!resumen) return { ok: false, motivo: `resumen: obligatorio, de 1 a ${MAX_RESUMEN} caracteres.` }
 
   const categoria = typeof item.categoria === 'string' ? item.categoria.trim().toLowerCase() : ''
-  if (!CATEGORIAS_IMPORTABLES.has(categoria)) {
-    return { ok: false, motivo: 'categoria: debe ser festival, premio, residencia, beca o ayuda.' }
+  if (!CATEGORIAS_DE_MAKE.has(categoria)) {
+    return { ok: false, motivo: 'categoria: debe ser festival, premio, residencia, beca, ayuda o casting.' }
   }
 
   const pais = typeof item.pais_code === 'string' ? item.pais_code.trim().toUpperCase() : ''

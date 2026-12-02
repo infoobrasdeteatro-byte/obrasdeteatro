@@ -2,7 +2,8 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import TopNav from '@/components/design-system/TopNav'
 import { createClient } from '@/lib/supabase/server'
-import { CATEGORIAS, etiquetaCategoria } from '@/components/convocatorias/vocabulario'
+import { CATEGORIAS_CON_CASTING, etiquetaCategoria } from '@/components/convocatorias/vocabulario'
+import BotonPublicar from '@/components/publicar/BotonPublicar'
 import { fecha } from '@/components/shared/formato'
 import { COUNTRIES } from '@/lib/geo/countries'
 
@@ -73,6 +74,7 @@ export default async function ConvocatoriasPublicoPage({ searchParams }: Props) 
                 Festivales, premios, residencias y becas publicados en la plataforma.
               </span>
             </div>
+            <BotonPublicar destino="/convocatoria/nueva" />
           </div>
 
           {/* Filtros como formulario GET: funcionan sin JavaScript y dejan la
@@ -83,7 +85,7 @@ export default async function ConvocatoriasPublicoPage({ searchParams }: Props) 
                 <label className="ds-label" htmlFor="cat">Categoría</label>
                 <select id="cat" name="cat" className="ds-select" defaultValue={cat ?? ''}>
                   <option value="">Todas</option>
-                  {CATEGORIAS.map(x => (
+                  {CATEGORIAS_CON_CASTING.map(x => (
                     <option key={x.value} value={x.value}>{x.label}</option>
                   ))}
                 </select>
@@ -130,6 +132,10 @@ export default async function ConvocatoriasPublicoPage({ searchParams }: Props) 
                   ? 'Ninguna convocatoria coincide con estos filtros.'
                   : 'No hay convocatorias abiertas en este momento.'}
               </p>
+              <p className="obras-empty-text" style={{ marginTop: '14px', marginBottom: '12px' }}>
+                ¿Organizas un festival, un premio o una residencia? Publícala gratis.
+              </p>
+              <BotonPublicar destino="/convocatoria/nueva" />
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>

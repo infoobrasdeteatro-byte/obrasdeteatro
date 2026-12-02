@@ -5,6 +5,7 @@ import {
   MAX_BYTES_CUERPO,
   claveDeUrl,
   estaVencida,
+  fuenteDeLote,
   finDelDiaEnMadrid,
   urlDeEntrada,
   validarConvocatoria,
@@ -30,6 +31,11 @@ import {
  * país y fecha futura. Las de lote «BDNS-» (España) entran publicadas si
  * ninguna regla de moderación las señala; el resto, en revisión. La
  * respuesta devuelve el estado con el que quedó cada una.
+ *
+ * DESCARTES. Lo que esta ruta rechaza (duplicada, vencida, inválida) y lo que
+ * el modelo de Make informa en «descartados» se guarda en
+ * convocatorias_descartes (se borra a los 90 días) para poder medir el
+ * embudo. Si ese registro falla, no cambia la respuesta.
  *
  * RESPUESTA. 200 con un resultado por convocatoria (creada | duplicada |
  * vencida | invalida) si el lote se pudo procesar; 400 si el cuerpo no es
@@ -82,6 +88,7 @@ export async function POST(req: NextRequest) {
   const sobre = validarSobre(cuerpo)
   if (!sobre.ok) return json({ error: sobre.error }, 400)
   const { lote } = sobre
+  const fuente = fuenteDeLote(lote)
 
   const supabase = createServiceClient()
 
@@ -151,7 +158,32 @@ export async function POST(req: NextRequest) {
     resultados.push({ url_bases: url, resultado: 'invalida', motivo: 'No se pudo guardar la convocatoria.' })
   }
 
-  return json({ lote, resultados }, 200)
+  await guardarDescartes(supabase, [
+    ...resultados
+      .filter(r => r.resultado !== 'creada')
+      .map(r => ({
+        lote, fuente, quien: 'web' as const,
+        titulo: tituloDe(sobre.convocatorias, r.url_bases),
+        url: r.url_bases, motivo: r.resultado, detalle: r.motivo ?? null,
+      })),
+    ...sobre.descartados.map(d => ({ lote, fuente, quien: 'make' as const, ...d })),
+  ])
+
+  return json({ lote, resultados, descartados: sobre.descartados.length }, 200)
+}
+
+function tituloDe(convocatorias: unknown[], url: string | null): string | null {
+  const c = convocatorias.find(x => typeof x === 'object' && x !== null && (x as Record<string, unknown>).url_bases === url) as Record<string, unknown> | undefined
+  return typeof c?.titulo === 'string' ? c.titulo.slice(0, 200) : null
+}
+
+type FilaDescarte = { lote: string; fuente: string; quien: 'web' | 'make'; titulo: string | null; url: string | null; motivo: string; detalle: string | null }
+
+/** Nunca lanza: el registro de descartes no puede tumbar la importación. */
+async function guardarDescartes(supabase: ReturnType<typeof createServiceClient>, filas: FilaDescarte[]): Promise<void> {
+  if (filas.length === 0) return
+  const { error } = await supabase.from('convocatorias_descartes').insert(filas)
+  if (error) console.error('convocatorias/import: no se pudieron guardar los descartes:', error.message)
 }
 
 /**

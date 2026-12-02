@@ -1,4 +1,4 @@
-import { CATEGORIAS_IMPORTABLES, MAX_CIUDAD, MAX_RESUMEN, MAX_TITULO, ZONA_HORARIA, esFechaValida, estaVencida, finDelDiaEnMadrid } from '@/lib/convocatorias/importacion'
+import { CATEGORIAS_DE_MAKE, MAX_CIUDAD, MAX_RESUMEN, MAX_TITULO, ZONA_HORARIA, esFechaValida, estaVencida, finDelDiaEnMadrid } from '@/lib/convocatorias/importacion'
 import { PAISES_NOTICIAS } from '@/lib/noticias/importacion'
 
 /**
@@ -37,7 +37,7 @@ export function validarEdicion(c: CamposEdicion, ahora: Date = new Date()): stri
   if (titulo.length > MAX_TITULO) return `El título no puede pasar de ${MAX_TITULO} caracteres.`
   if (resumen === '') return 'El resumen no puede quedar vacío.'
   if (resumen.length > MAX_RESUMEN) return `El resumen no puede pasar de ${MAX_RESUMEN} caracteres.`
-  if (!CATEGORIAS_IMPORTABLES.has(c.category)) return 'Elige una categoría.'
+  if (!CATEGORIAS_DE_MAKE.has(c.category)) return 'Elige una categoría.'
   if (!PAISES_NOTICIAS.has(c.pais_code)) return 'Elige un país.'
   if (c.ciudad.trim().length > MAX_CIUDAD) return `La ciudad no puede pasar de ${MAX_CIUDAD} caracteres.`
   if (!esFechaValida(c.fecha_limite)) return 'Indica la fecha límite.'

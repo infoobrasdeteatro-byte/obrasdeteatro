@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import BotonPublicar from '@/components/publicar/BotonPublicar'
 import TopNav from '@/components/design-system/TopNav'
 import { createClient } from '@/lib/supabase/server'
 import { REMUNERACION_CORTA } from '@/components/castings/vocabulario'
@@ -74,6 +75,7 @@ export default async function CastingsPublicoPage({ searchParams }: Props) {
                 Castings publicados en la plataforma.
               </span>
             </div>
+            <BotonPublicar destino="/castings/nuevo" />
           </div>
 
           {/* Filtros como formulario GET: funcionan sin JavaScript y dejan la
@@ -126,6 +128,10 @@ export default async function CastingsPublicoPage({ searchParams }: Props) {
                   ? 'Ningún casting coincide con estos filtros.'
                   : 'No hay castings abiertos en este momento.'}
               </p>
+              <p className="obras-empty-text" style={{ marginTop: '14px', marginBottom: '12px' }}>
+                ¿Buscas elenco? Publica tu casting gratis: 1 al mes con cualquier cuenta.
+              </p>
+              <BotonPublicar destino="/castings/nuevo" />
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>

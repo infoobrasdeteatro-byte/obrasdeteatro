@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { COUNTRIES } from '@/lib/geo/countries'
-import { CATEGORIAS } from '@/components/convocatorias/vocabulario'
+import { CATEGORIAS_CON_CASTING } from '@/components/convocatorias/vocabulario'
 import { MAX_CIUDAD, MAX_RESUMEN, MAX_TITULO } from '@/lib/convocatorias/importacion'
 import { type CamposEdicion, cambiosDeEdicion, validarEdicion } from './edicion'
 
@@ -86,7 +86,7 @@ export default function EditarConvocatoria({
           <label className="ds-label" htmlFor={`editar-categoria-${id}`}>Categoría</label>
           <select id={`editar-categoria-${id}`} className="ds-select"
             value={c.category} onChange={e => set('category', e.target.value)}>
-            {CATEGORIAS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+            {CATEGORIAS_CON_CASTING.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </div>
         <div className="ds-form-group">

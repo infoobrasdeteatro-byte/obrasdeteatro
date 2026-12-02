@@ -1179,6 +1179,42 @@ export type Database = {
           },
         ]
       }
+      convocatorias_descartes: {
+        Row: {
+          created_at: string
+          detalle: string | null
+          fuente: string
+          id: number
+          lote: string
+          motivo: string
+          quien: string
+          titulo: string | null
+          url: string | null
+        }
+        Insert: {
+          created_at?: string
+          detalle?: string | null
+          fuente: string
+          id?: never
+          lote: string
+          motivo: string
+          quien: string
+          titulo?: string | null
+          url?: string | null
+        }
+        Update: {
+          created_at?: string
+          detalle?: string | null
+          fuente?: string
+          id?: never
+          lote?: string
+          motivo?: string
+          quien?: string
+          titulo?: string | null
+          url?: string | null
+        }
+        Relationships: []
+      }
       calls_publicaciones: {
         Row: {
           call_id: string
@@ -4650,6 +4686,7 @@ export type Database = {
         }[]
       }
       estado_conexion: { Args: { p_perfil: string }; Returns: { estado: string; solicitud: string | null }[] }
+      mi_cupo_castings: { Args: never; Returns: { publicados_mes: number; en_revision: number }[] }
       boletin_registrar_alta_ip: { Args: { p_ip_hash: string; p_maximo?: number }; Returns: boolean }
       registrar_actividad: { Args: never; Returns: undefined }
       puede_escribir: { Args: { p_perfil: string }; Returns: string }
