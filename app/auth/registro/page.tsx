@@ -11,7 +11,9 @@ import { safeNextPath } from '@/lib/auth/next-param'
 import ContextoReclamar from '@/components/espacios/ContextoReclamar'
 import { GRUPOS_PROFESIONES, PROFESIONES, TIPOS_ORGANIZACION } from '@/lib/perfiles/profesiones'
 import { createClient } from '@/lib/supabase/client'
-import { distintivo, leerCodigoElenco } from '@/lib/elenco/textos'
+import { leerCodigoElenco } from '@/lib/elenco/textos'
+import CodigoInvitacion, { type EstadoFundador } from '@/components/auth/CodigoInvitacion'
+import { slugDeReclamar } from '@/lib/espacios/reclamar'
 
 // Al registrarse, el plan es Gratuito: hasta 3 profesiones (como en el perfil).
 const MAX_PROFESIONES_REGISTRO = 3
@@ -59,12 +61,12 @@ export default function RegistroPage() {
   const [invitado, setInvitado] = useState(false)
   // Llega desde el enlace de un fundador del Elenco (/elenco/<código>): sin mes de Premium.
   const [elenco, setElenco] = useState(false)
-  // «¿Te invitó alguien del Elenco Fundador?»: opcional; ya relleno si llega
+  // Código de invitación del Elenco Fundador: opcional; ya relleno si llega
   // por /elenco/<código>. Es el código personal del fundador (su nombre o su
   // nombre artístico, sin espacios). Se comprueba que es un fundador que ha
   // aceptado; si no, se avisa sin bloquear el registro.
   const [codigoElenco, setCodigoElenco] = useState('')
-  const [fundador, setFundador] = useState<{ estado: 'comprobando' | 'ok' | 'no_existe' | 'formato'; nombre?: string } | null>(null)
+  const [fundador, setFundador] = useState<EstadoFundador>(null)
 
   useEffect(() => {
     const p = new URLSearchParams(window.location.search)
@@ -327,27 +329,10 @@ export default function RegistroPage() {
             </fieldset>
           )}
 
-          {!invitado && (<div className="reg-elenco">
-            <label htmlFor="codigo-elenco" className="reg-legend">¿Te invitó alguien del Elenco Fundador? Escribe su código</label>
-            <input
-              id="codigo-elenco"
-              type="text"
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              placeholder="Su nombre, por ejemplo: marialopez (opcional)"
-              maxLength={40}
-              value={codigoElenco}
-              onChange={e => setCodigoElenco(e.target.value)}
-              aria-describedby="codigo-elenco-aviso"
-              className="ds-input"
-            />
-            <p id="codigo-elenco-aviso" className="reg-ayuda" aria-live="polite" style={{ margin: '4px 0 0' }}>
-              {fundador?.estado === 'ok' && <>✓ {fundador.nombre ? `${fundador.nombre} · ` : ''}{distintivo()}</>}
-              {fundador?.estado === 'no_existe' && 'No hay ningún miembro del Elenco Fundador con ese código. Puedes registrarte igualmente.'}
-              {fundador?.estado === 'formato' && 'El código son letras y números, sin espacios. Puedes registrarte igualmente.'}
-            </p>
-          </div>)}
+          {/* Código del Elenco: no con el enlace de un/a Embajador/a (otro programa) ni al reclamar una ficha. */}
+          {!invitado && !slugDeReclamar(next) && (
+            <CodigoInvitacion codigo={codigoElenco} onCambio={setCodigoElenco} fundador={fundador} />
+          )}
 
           <input
             type="password"

@@ -217,7 +217,7 @@ describe('script de limpieza del Elenco: correos en minúsculas', () => {
 describe('registro: cada alta cuenta para un solo programa', () => {
   it('por el enlace de un embajador se oculta el campo del Elenco y no se envía ningún código', () => {
     const c = leer('app/auth/registro/page.tsx')
-    expect(c).toContain('{!invitado && (<div className="reg-elenco">')
+    expect(c).toMatch(/\{!invitado && !slugDeReclamar\(next\) && \(\s*<CodigoInvitacion/)
     expect(c).toContain('codigoElenco: invitado ? undefined : codigoElenco.trim() || undefined')
   })
 })
