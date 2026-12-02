@@ -1,6 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import { createClient } from '@/lib/supabase/client'
+import { medirEvento, siNo } from '@/lib/analitica-eventos'
 import { CAMPO_TRAMPA, MAX_SUGERENCIA, validarSugerencia } from '@/lib/espacios/espacios'
 
 type Estado = 'cerrado' | 'abierto' | 'enviando' | 'enviado'
@@ -10,10 +12,12 @@ type Estado = 'cerrado' | 'abierto' | 'enviando' | 'enviado'
  * POST /api/espacios/sugerencias; el antispam (campo trampa, 3 por hora por
  * conexión y reglas de moderación) lo deciden la ruta y la base.
  *
+ * Mide correction_submit en GA4 (con consentimiento) al guardarse.
+ *
  * El campo trampa va fuera de pantalla y sin tabulación: una persona no lo
  * ve ni lo rellena; un robot que rellena todo, sí.
  */
-export default function SugerirCorreccion({ espacioId }: { espacioId: string }) {
+export default function SugerirCorreccion({ espacioId, slug }: { espacioId: string; slug: string }) {
   const [estado, setEstado] = useState<Estado>('cerrado')
   const [texto, setTexto] = useState('')
   const [email, setEmail] = useState('')
@@ -38,6 +42,8 @@ export default function SugerirCorreccion({ espacioId }: { espacioId: string }) 
         setEstado('abierto')
         return
       }
+      const { data: { session } } = await createClient().auth.getSession()
+      medirEvento('correction_submit', { espacio: slug, sesion: siNo(Boolean(session)) })
       setEstado('enviado')
     } catch {
       setError('No se pudo enviar la sugerencia. Comprueba la conexión.')
