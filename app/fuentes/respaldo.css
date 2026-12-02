@@ -1,0 +1,29 @@
+/* Fuentes de respaldo mientras carga cada tipografía (display: swap), con las
+ * métricas que ponía next/font/google. No se dejan a next/font/local porque las
+ * calcula de otra forma y el texto se movería algo al cambiar de fuente. */
+@font-face {
+  font-family: "Newsreader Fallback";
+  src: local("Times New Roman");
+  ascent-override: 69.68%;
+  descent-override: 25.12%;
+  line-gap-override: 0.00%;
+  size-adjust: 105.48%;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans Fallback";
+  src: local("Arial");
+  ascent-override: 101.32%;
+  descent-override: 27.18%;
+  line-gap-override: 0.00%;
+  size-adjust: 101.17%;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono Fallback";
+  src: local("Arial");
+  ascent-override: 76.16%;
+  descent-override: 20.43%;
+  line-gap-override: 0.00%;
+  size-adjust: 134.59%;
+}
