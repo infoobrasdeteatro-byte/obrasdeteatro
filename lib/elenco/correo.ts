@@ -1,5 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { SITIO, distintivo, recompensaEscalon, type TipoFundador } from './textos'
+import { RESPONDER_A } from '@/lib/correo/remitente'
+import { bajaParaCorreo, conPieDeBaja, perfilesDeBaja } from '@/lib/correo/bajas'
 
 /**
  * Aviso al fundador cada vez que sube de escalón. Las recompensas pendientes
@@ -9,7 +11,7 @@ import { SITIO, distintivo, recompensaEscalon, type TipoFundador } from './texto
  */
 export const REMITENTE_ELENCO = 'ObrasDeTeatro® <no-reply@obrasdeteatro.com>'
 
-export type AvisoEscalon = { recompensaId: string; para: string; nombre: string; numero: number; tipo: TipoFundador; escalon: number; puntos: number }
+export type AvisoEscalon = { recompensaId: string; profileId: string; para: string; nombre: string; numero: number; tipo: TipoFundador; escalon: number; puntos: number }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
@@ -62,18 +64,30 @@ export async function avisosPendientes(servicio: SupabaseClient): Promise<AvisoE
     ? await servicio.from('profiles').select('id, email, nombre, nombre_artistico').in('id', perfilesIds)
     : { data: [] }
   const perfiles = new Map(((perf ?? []) as { id: string; email: string | null; nombre: string | null; nombre_artistico: string | null }[]).map(p => [p.id, p]))
+  const deBaja = await perfilesDeBaja(servicio, 'elenco')
 
   const avisos: AvisoEscalon[] = []
   for (const r of filas) {
     const f = fundadores.get(r.fundador_id)
     const p = f?.aceptada_por ? perfiles.get(f.aceptada_por) : undefined
-    if (!f || !p?.email?.trim()) continue
+    if (!f || !p?.email?.trim() || deBaja.has(p.id)) continue
     avisos.push({
-      recompensaId: r.id, para: p.email.trim(), nombre: p.nombre_artistico?.trim() || p.nombre?.trim() || '',
+      recompensaId: r.id, profileId: p.id, para: p.email.trim(), nombre: p.nombre_artistico?.trim() || p.nombre?.trim() || '',
       numero: f.numero, tipo: f.tipo, escalon: r.escalon, puntos: r.puntos,
     })
   }
   return avisos
+}
+
+/** La petición a Resend: Reply-To a hola@ y, si se puede firmar, baja de este tipo de aviso. */
+export function correoEscalon(a: AvisoEscalon) {
+  const baja = bajaParaCorreo(a.profileId, 'elenco')
+  return {
+    from: REMITENTE_ELENCO, reply_to: RESPONDER_A, to: a.para, subject: asuntoEscalon(a),
+    html: conPieDeBaja(htmlEscalon(a), baja),
+    text: baja ? `${textoEscalon(a)}\n\n${baja.texto}` : textoEscalon(a),
+    ...(baja ? { headers: baja.headers } : {}),
+  }
 }
 
 /** Envía un aviso por Resend. Nunca lanza. */
@@ -84,7 +98,7 @@ export async function enviarAviso(a: AvisoEscalon, fetcher: typeof fetch = fetch
     const res = await fetcher('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: REMITENTE_ELENCO, to: a.para, subject: asuntoEscalon(a), html: htmlEscalon(a), text: textoEscalon(a) }),
+      body: JSON.stringify(correoEscalon(a)),
     })
     if (!res.ok) console.error('elenco: Resend respondió', res.status)
     return res.ok

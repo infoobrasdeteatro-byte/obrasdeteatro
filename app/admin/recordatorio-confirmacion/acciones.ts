@@ -6,12 +6,12 @@ import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { cargarPendientesConfirmar, enviarLoteConfirmacion } from '@/lib/avisos/confirmacion'
 
-async function administrador(): Promise<{ email: string | null } | null> {
+async function administrador(): Promise<{ id: string; email: string | null } | null> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return null
   const { data: rol } = await supabase.from('profile_roles').select('role').eq('profile_id', user.id).eq('role', 'admin').maybeSingle()
-  return rol ? { email: user.email ?? null } : null
+  return rol ? { id: user.id, email: user.email ?? null } : null
 }
 
 /** Una prueba al administrador, tal como llegará. */
@@ -19,7 +19,7 @@ export async function enviarPruebaConfirmacion(): Promise<string> {
   const a = await administrador()
   if (!a) return 'Solo administración.'
   if (!a.email) return 'Tu cuenta no tiene correo.'
-  const ok = await enviarLoteConfirmacion([{ para: a.email, nombre: 'Renee' }])
+  const ok = await enviarLoteConfirmacion([{ profileId: a.id, para: a.email, nombre: 'Renee' }])
   return ok ? `Prueba enviada a ${a.email}.` : 'No se envió: error de Resend.'
 }
 
@@ -37,7 +37,7 @@ export async function enviarConfirmacionATodos(esperados: number): Promise<{ ok:
   let fallidos = 0
   for (let i = 0; i < pendientes.length; i += 100) {
     const lote = pendientes.slice(i, i + 100)
-    if (await enviarLoteConfirmacion(lote.map(p => ({ para: p.email, nombre: p.nombre })))) {
+    if (await enviarLoteConfirmacion(lote.map(p => ({ profileId: p.id, para: p.email, nombre: p.nombre })))) {
       const { error } = await servicio.from('avisos_confirmacion_enviados')
         .upsert(lote.map(p => ({ profile_id: p.id })), { onConflict: 'profile_id' })
       if (error) console.error('recordatorio: enviado pero no anotado:', error.message)

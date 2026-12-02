@@ -156,7 +156,7 @@ describe('panel de administración', () => {
 
 describe('correo al subir de escalón', () => {
   it('persona: en «tú»', () => {
-    const a = { recompensaId: 'x', para: 'a@b.es', nombre: 'Ana López', numero: 7, tipo: 'persona' as const, escalon: 10, puntos: 11 }
+    const a = { recompensaId: 'x', profileId: '00000000-0000-4000-8000-000000000001', para: 'a@b.es', nombre: 'Ana López', numero: 7, tipo: 'persona' as const, escalon: 10, puntos: 11 }
     expect(REMITENTE_ELENCO).toBe('ObrasDeTeatro® <no-reply@obrasdeteatro.com>')
     expect(asuntoEscalon(a)).toBe('Has llegado a 10 puntos en el Elenco Fundador')
     expect(asuntoEscalon({ escalon: 50 })).toBe('Eres Miembro de Honor del Elenco Fundador')
@@ -168,7 +168,7 @@ describe('correo al subir de escalón', () => {
   })
 
   it('organización: en «ustedes», sin formas de «vosotros»', () => {
-    const a = { recompensaId: 'x', para: 'a@b.es', nombre: 'Teatro del Sur', numero: 7, tipo: 'organizacion' as const, escalon: 25, puntos: 27 }
+    const a = { recompensaId: 'x', profileId: '00000000-0000-4000-8000-000000000002', para: 'a@b.es', nombre: 'Teatro del Sur', numero: 7, tipo: 'organizacion' as const, escalon: 25, puntos: 27 }
     expect(asuntoEscalon(a)).toBe('Han llegado a 25 puntos en el Elenco Fundador')
     expect(asuntoEscalon({ escalon: 50, tipo: 'organizacion' })).toBe('Ya son Miembro de Honor del Elenco Fundador')
     const t = textoEscalon(a)

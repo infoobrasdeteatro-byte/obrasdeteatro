@@ -1,4 +1,5 @@
 import { crearToken } from './token-moderacion'
+import { RESPONDER_A } from '@/lib/correo/remitente'
 import { getCountryByCode } from '@/lib/geo/countries'
 
 /**
@@ -147,7 +148,7 @@ export async function enviarResumen(html: string, pendientes: number): Promise<R
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: REMITENTE, to: destinatario(), subject: asunto(pendientes), html }),
+      body: JSON.stringify({ from: REMITENTE, reply_to: RESPONDER_A, to: destinatario(), subject: asunto(pendientes), html }),
     })
     if (!res.ok) return { ok: false, error: `Resend respondió ${res.status}` }
     return { ok: true }

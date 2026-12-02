@@ -1,11 +1,10 @@
 'use client'
 
-import { useState, useEffect, Suspense } from 'react'
+import { useState, useEffect, useRef, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
 import Link from 'next/link'
 import BrandIcon from '@/components/brand/BrandIcon'
-import { translateAuthError } from '@/lib/auth-errors'
+import Turnstile, { type TurnstileControl } from '@/components/seguridad/Turnstile'
 
 function RecuperarSpinner({ label }: { label: string }) {
   return (
@@ -27,6 +26,8 @@ function RecuperarContent() {
   const [message, setMessage] = useState('')
   const [isError, setIsError] = useState(false)
   const [isChecking, setIsChecking] = useState(isExpiredLink)
+  const [token, setToken] = useState('')
+  const turnstile = useRef<TurnstileControl>(null)
 
   useEffect(() => {
     if (!isExpiredLink) return
@@ -44,18 +45,24 @@ function RecuperarContent() {
     setMessage('')
     setIsError(false)
 
-    const supabase = createClient()
-
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/auth/callback/recovery`,
-    })
-
-    if (error) {
-      setMessage(translateAuthError(error.message))
+    // Por el servidor (/api/auth/recuperar): comprueba Turnstile y el límite
+    // por conexión antes de pedir el correo a Supabase.
+    try {
+      const r = await fetch('/api/auth/recuperar', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, turnstile: token }),
+      })
+      const d = await r.json().catch(() => ({})) as { ok?: boolean; message?: string }
+      if (d.ok) {
+        setMessage('¡Revisa tu email para restablecer tu contraseña!')
+      } else {
+        setMessage(d.message ?? 'No se pudo enviar. Inténtalo de nuevo.')
+        setIsError(true)
+      }
+    } catch {
+      setMessage('No se pudo enviar. Comprueba tu conexión e inténtalo de nuevo.')
       setIsError(true)
-    } else {
-      setMessage('¡Revisa tu email para restablecer tu contraseña!')
     }
+    turnstile.current?.reiniciar()
     setLoading(false)
   }
 
@@ -80,9 +87,10 @@ function RecuperarContent() {
             required
             className="ds-input"
           />
+          <Turnstile ref={turnstile} onToken={setToken} />
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || !token}
             className="ds-btn-primary"
             style={{ marginTop: '4px' }}
           >

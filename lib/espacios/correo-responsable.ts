@@ -1,5 +1,5 @@
 import { REMITENTE, SITIO } from '@/lib/convocatorias/resumen-semanal'
-import { RESPONDER_A_AVISO_PERFIL } from '@/lib/avisos/perfil-incompleto'
+import { RESPONDER_A } from '@/lib/correo/remitente'
 import { rutaFicha } from './espacios'
 import type { ResultadoEnvio } from './aviso-reclamacion'
 
@@ -75,7 +75,7 @@ export async function enviarCorreoResponsable(para: string, correo: Correo, fetc
       method: 'POST',
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        from: REMITENTE, to: para, reply_to: RESPONDER_A_AVISO_PERFIL,
+        from: REMITENTE, to: para, reply_to: RESPONDER_A,
         subject: correo.asunto, html: correo.html, text: correo.texto,
       }),
     })

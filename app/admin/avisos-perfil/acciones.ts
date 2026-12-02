@@ -7,12 +7,12 @@ import { createServiceClient } from '@/lib/supabase/service'
 import { cargarDestinatariosAviso, enviarLoteAviso, type CorreoAviso } from '@/lib/avisos/perfil-incompleto-envio'
 
 /** Solo administración (no moderación): es un envío a cuentas reales. */
-async function administrador(): Promise<{ email: string | null } | null> {
+async function administrador(): Promise<{ id: string; email: string | null } | null> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return null
   const { data: rol } = await supabase.from('profile_roles').select('role').eq('profile_id', user.id).eq('role', 'admin').maybeSingle()
-  return rol ? { email: user.email ?? null } : null
+  return rol ? { id: user.id, email: user.email ?? null } : null
 }
 
 /**
@@ -25,8 +25,8 @@ export async function enviarPruebaAviso(): Promise<string> {
   if (!a) return 'Solo administración.'
   if (!a.email) return 'Tu cuenta no tiene correo.'
   const ok = await enviarLoteAviso([
-    { para: a.email, nombre: 'Renee', tipo: 'publico', faltas: ['tipo', 'foto', 'bio', 'ciudad'] },
-    { para: a.email, nombre: 'Renee', tipo: 'actor', faltas: ['foto', 'profesiones', 'bio', 'ciudad'] },
+    { profileId: a.id, para: a.email, nombre: 'Renee', tipo: 'publico', faltas: ['tipo', 'foto', 'bio', 'ciudad'] },
+    { profileId: a.id, para: a.email, nombre: 'Renee', tipo: 'actor', faltas: ['foto', 'profesiones', 'bio', 'ciudad'] },
   ])
   return ok ? `Prueba enviada a ${a.email} (2 correos).` : 'No se envió: error de Resend.'
 }
@@ -49,7 +49,7 @@ export async function enviarAvisoATodos(esperados: number): Promise<{ ok: boolea
   let fallidos = 0
   for (let i = 0; i < pendientes.length; i += 100) {
     const lote = pendientes.slice(i, i + 100)
-    const correos: CorreoAviso[] = lote.map(d => ({ para: d.email, nombre: d.nombre, tipo: d.tipo_perfil, faltas: d.faltas }))
+    const correos: CorreoAviso[] = lote.map(d => ({ profileId: d.id, para: d.email, nombre: d.nombre, tipo: d.tipo_perfil, faltas: d.faltas }))
     if (await enviarLoteAviso(correos)) {
       const { error } = await servicio.from('avisos_perfil_enviados')
         .upsert(lote.map(d => ({ profile_id: d.id, faltas: d.faltas })), { onConflict: 'profile_id' })

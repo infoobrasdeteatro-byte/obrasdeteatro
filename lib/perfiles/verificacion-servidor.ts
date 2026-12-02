@@ -1,4 +1,5 @@
 import { contieneCodigo } from './verificacion'
+import { RESPONDER_A } from '@/lib/correo/remitente'
 
 /**
  * Comprobación automática: descarga la página enviada (solo https, sin seguir
@@ -41,7 +42,7 @@ export async function enviarAviso(to: string, subject: string, texto: string): P
     await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: 'ObrasDeTeatro® <no-reply@obrasdeteatro.com>', to, subject, html }),
+      body: JSON.stringify({ from: 'ObrasDeTeatro® <no-reply@obrasdeteatro.com>', reply_to: RESPONDER_A, to, subject, html }),
     })
   } catch {
     // El aviso no es crítico: el estado se ve en el panel.

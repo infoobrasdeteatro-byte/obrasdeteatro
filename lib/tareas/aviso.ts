@@ -5,6 +5,7 @@
  * Nunca lanza: si falla, la tarea ya está creada y se avisa en pantalla.
  */
 
+import { RESPONDER_A } from '@/lib/correo/remitente'
 import { ETIQUETA_PRIORIDAD, type Prioridad } from './tareas'
 
 export const REMITENTE_TAREAS = 'ObrasDeTeatro® <no-reply@obrasdeteatro.com>'
@@ -39,7 +40,7 @@ export function correoAsignacion(a: AvisoAsignacion) {
 <p><a href="${enlace}" style="display:inline-block;background:#0a0a0a;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px">Ver la tarea</a></p>
 <p style="font-size:12px;color:#6b6b6b">Correo automático: no respondas a este mensaje.</p>
 </div>`
-  return { from: REMITENTE_TAREAS, to: a.para, subject, text, html }
+  return { from: REMITENTE_TAREAS, reply_to: RESPONDER_A, to: a.para, subject, text, html }
 }
 
 export async function enviarAvisoAsignacion(a: AvisoAsignacion, fetcher: typeof fetch = fetch): Promise<boolean> {

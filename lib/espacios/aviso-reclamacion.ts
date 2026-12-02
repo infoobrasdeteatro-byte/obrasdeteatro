@@ -1,4 +1,5 @@
 import { REMITENTE, SITIO, destinatario } from '@/lib/convocatorias/resumen-semanal'
+import { RESPONDER_A } from '@/lib/correo/remitente'
 
 /**
  * Avisos a moderación de espacios escénicos: una reclamación de ficha o una
@@ -104,7 +105,7 @@ async function enviar(subject: string, cuerpoHtml: string): Promise<ResultadoEnv
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: REMITENTE, to: destinatario(), subject, html: cuerpoHtml }),
+      body: JSON.stringify({ from: REMITENTE, reply_to: RESPONDER_A, to: destinatario(), subject, html: cuerpoHtml }),
     })
     if (!res.ok) return { ok: false, error: `Resend respondió ${res.status}` }
     return { ok: true }
