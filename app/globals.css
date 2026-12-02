@@ -3446,6 +3446,7 @@ a.eco-stat-card { display: block; }
 .reg-opcion-label { font-size: 13px; font-weight: 600; color: var(--black); }
 .reg-opcion-ayuda { font-size: 11px; color: var(--muted); line-height: 1.35; }
 .reg-elenco .reg-legend { display: block; }
+.reg-codigo-enlace { font-size: 12px; margin: -4px 0 0; }
 .reg-ayuda { font-size: 11px; color: var(--muted); margin: -2px 0 8px; line-height: 1.45; }
 .reg-chips-caja { max-height: 260px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; }
 .reg-grupo + .reg-grupo { margin-top: 10px; }
