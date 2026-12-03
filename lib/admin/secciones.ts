@@ -7,7 +7,7 @@
 export type ClaveCola =
   | 'noticias' | 'castings' | 'reportes' | 'convocatorias' | 'cartelera'
   | 'verificaciones' | 'reclamaciones' | 'sugerencias' | 'avisos' | 'recordatorios' | 'correo'
-  | 'tareas' | 'tareas_vencidas' | 'tareas_urgentes'
+  | 'tareas' | 'tareas_vencidas' | 'tareas_urgentes' | 'linkedin'
 
 export type Seccion = {
   href: string
@@ -62,6 +62,7 @@ export const GRUPOS_SECCIONES: GrupoSecciones[] = [
     secciones: [
       { href: '/admin/boletin', titulo: 'Boletín', descripcion: 'Proscenio, el boletín semanal' },
       { href: '/admin/correo', titulo: 'Correo entrante', descripcion: 'Copias de hola@ y del Gmail', soloAdmin: true, colas: ['correo'] },
+      { href: '/admin/linkedin', titulo: 'LinkedIn', descripcion: 'Borradores semanales y publicaciones', soloAdmin: true, colas: ['linkedin'] },
     ],
   },
 ]

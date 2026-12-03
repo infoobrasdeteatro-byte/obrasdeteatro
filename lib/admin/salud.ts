@@ -5,6 +5,7 @@
  */
 
 import { diaIsoMadrid } from '@/lib/boletin/boletin'
+import { diaSemanaCanaria, fechaCanaria, loteDe } from '@/lib/linkedin/publicaciones'
 
 export type Color = 'verde' | 'ambar' | 'rojo' | 'gris'
 
@@ -227,6 +228,42 @@ export function saludProscenio(
 export function peorColor(colores: Color[]): Color {
   for (const c of ['rojo', 'ambar', 'verde'] as const) if (colores.includes(c)) return c
   return 'gris'
+}
+
+// ── LinkedIn ────────────────────────────────────────────────────────────────
+
+export type PublicacionSalud = { lote: string; estado: string; fecha_prevista: string; publicada_at: string | null; error: string | null; titulo: string }
+
+/**
+ * Publicaciones de LinkedIn (solo administración). Rojo si alguna falló al
+ * publicarse. Ámbar si algo aprobado se quedó sin publicar pasada su fecha
+ * (el cron no corrió) o si el lunes, pasadas las 9:00 en Canarias, no se ha
+ * preparado el lote de la semana. Gris si todavía no hay ninguna.
+ */
+export function saludLinkedin(lista: PublicacionSalud[] | null, ahora: Date, errorLectura: string | null = null): Semaforo {
+  const ultima = (lista ?? []).map(p => p.publicada_at).filter((x): x is string => !!x).sort().pop() ?? null
+  const base = { clave: 'linkedin', titulo: 'LinkedIn', href: '/admin/linkedin', ultimoDato: ultima }
+  if (errorLectura || !lista) return { ...base, color: 'ambar', frase: `No se pudieron leer las publicaciones: ${errorLectura ?? 'sin datos'}.` }
+  if (lista.length === 0) return { ...base, color: 'gris', frase: 'Todavía no se ha preparado ningún lote.' }
+
+  const hoy = fechaCanaria(ahora)
+  const fallidas = lista.filter(p => p.estado === 'error')
+  const atrasadas = lista.filter(p => (p.estado === 'aprobada' || p.estado === 'publicando') && p.fecha_prevista < hoy)
+  const pendientes = lista.filter(p => p.estado === 'pendiente').length
+  const yaTocaLote = diaSemanaCanaria(ahora) > 1 || Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Atlantic/Canary', hour: '2-digit', hourCycle: 'h23' }).format(ahora)) >= 9
+  const sinLote = yaTocaLote && !lista.some(p => p.lote === loteDe(ahora))
+  const resto = [
+    ultima ? `Última publicación ${hace(ultima, ahora)}.` : 'Todavía no se ha publicado nada.',
+    pendientes ? `${pendientes} ${pendientes === 1 ? 'borrador por revisar' : 'borradores por revisar'}.` : null,
+  ].filter(Boolean).join(' ')
+
+  if (fallidas.length) {
+    const primera = fallidas[0]
+    return { ...base, color: 'rojo', frase: `${fallidas.length === 1 ? `«${primera.titulo}» no se pudo publicar` : `${fallidas.length} publicaciones no se pudieron publicar`}: ${primera.error ?? 'sin detalle'}` }
+  }
+  if (atrasadas.length) return { ...base, color: 'ambar', frase: `${atrasadas.length === 1 ? 'Una publicación aprobada no ha salido' : `${atrasadas.length} publicaciones aprobadas no han salido`} en su fecha: ¿corre el cron de publicación? ${resto}` }
+  if (sinLote) return { ...base, color: 'ambar', frase: `No se ha preparado el lote de esta semana. ${resto}` }
+  return { ...base, color: 'verde', frase: resto }
 }
 
 // ── Correo entrante ─────────────────────────────────────────────────────────

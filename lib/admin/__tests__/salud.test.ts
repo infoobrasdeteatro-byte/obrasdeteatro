@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   hace, lunesMadrid, peorColor, PATRON_BDNS, PATRON_LATAM,
-  saludConvocatorias, saludCorreo, saludMake, saludMediateca, saludNoticias, saludProscenio,
+  saludConvocatorias, saludCorreo, saludLinkedin, saludMake, saludMediateca, saludNoticias, saludProscenio,
   type EscenarioMake, type EstadoMake,
 } from '../salud'
 
@@ -208,5 +208,37 @@ describe('versiones nuevas de un escenario (v1 desactivada, v2 activa)', () => {
 
   it('si la v2 también se desactiva, la v1 vuelve a contar', () => {
     expect(saludMake(makeCon(v1, { ...v2, activo: false }), AHORA).frase).toBe('2 escenarios desactivados o con avisos de 2.')
+  })
+})
+
+describe('saludLinkedin', () => {
+  // Miércoles 9-12-2026, 12:00 UTC. Lote de la semana: lunes 7.
+  const MIERCOLES = new Date('2026-12-09T12:00:00Z')
+  const pub = (over: Record<string, unknown> = {}) => ({
+    lote: '2026-12-07', estado: 'pendiente', fecha_prevista: '2026-12-10', publicada_at: null, error: null, titulo: 'Premio X', ...over,
+  })
+  it('gris sin ninguna publicación; ámbar si no se pudo leer', () => {
+    expect(saludLinkedin([], MIERCOLES).color).toBe('gris')
+    expect(saludLinkedin(null, MIERCOLES, 'relation does not exist').color).toBe('ambar')
+  })
+  it('verde con el lote preparado, con la última publicación y lo pendiente', () => {
+    const s = saludLinkedin([pub(), pub({ lote: '2026-11-30', estado: 'publicada', publicada_at: '2026-12-03T09:31:00Z' })], MIERCOLES)
+    expect(s.color).toBe('verde')
+    expect(s.frase).toBe('Última publicación hace 6 días. 1 borrador por revisar.')
+    expect(s.ultimoDato).toBe('2026-12-03T09:31:00Z')
+  })
+  it('rojo si alguna falló al publicarse, con el motivo', () => {
+    const s = saludLinkedin([pub({ estado: 'error', error: 'Make respondió 500.' })], MIERCOLES)
+    expect(s.color).toBe('rojo')
+    expect(s.frase).toBe('«Premio X» no se pudo publicar: Make respondió 500.')
+  })
+  it('ámbar si algo aprobado no salió en su fecha', () => {
+    expect(saludLinkedin([pub({ estado: 'aprobada', fecha_prevista: '2026-12-08' })], MIERCOLES).color).toBe('ambar')
+  })
+  it('ámbar si pasado el lunes por la mañana no hay lote de la semana', () => {
+    const anterior = [pub({ lote: '2026-11-30', estado: 'publicada', publicada_at: '2026-12-03T09:31:00Z' })]
+    expect(saludLinkedin(anterior, MIERCOLES).frase).toMatch(/No se ha preparado el lote/)
+    // Lunes a las 8:00 en Canarias todavía no toca.
+    expect(saludLinkedin(anterior, new Date('2026-12-07T08:00:00Z')).color).toBe('verde')
   })
 })
