@@ -174,3 +174,39 @@ describe('saludCorreo', () => {
     expect(s.frase).toBe('El último correo llegó hace 3 h. 2 correos sin atender.')
   })
 })
+
+describe('versiones nuevas de un escenario (v1 desactivada, v2 activa)', () => {
+  const v1 = escenario({ id: 1, nombre: 'Convocatorias · BDNS España', activo: false, ultimaEjecucion: { at: diasAntes(3), resultado: 'ok' } })
+  const v2 = escenario({ id: 2, nombre: 'Convocatorias · BDNS España v2', ultimaEjecucion: { at: horasAntes(3), resultado: 'ok' } })
+  const ga1 = escenario({ id: 3, nombre: 'Convocatorias · Google Alertas LATAM', activo: false })
+  const ga2 = escenario({ id: 4, nombre: 'Convocatorias · Google Alertas LATAM v2', ultimaEjecucion: { at: horasAntes(3), resultado: 'ok' } })
+  const linkedin = escenario({ id: 5, nombre: 'LinkedIn · Publicar', activo: false })
+
+  it('la tarjeta de convocatorias vigila la v2 aunque la v1 vaya antes por nombre', () => {
+    const s = saludConvocatorias({ clave: 'bdns', titulo: 'BDNS', ultimaImportada: diasAntes(1), patron: PATRON_BDNS, maxDias: 8 }, makeCon(v1, v2), AHORA)
+    expect(s.color).toBe('verde')
+    const l = saludConvocatorias({ clave: 'latam', titulo: 'LATAM', ultimaImportada: diasAntes(1), patron: PATRON_LATAM, maxDias: 2 }, makeCon(ga1, ga2), AHORA)
+    expect(l.color).toBe('verde')
+  })
+
+  it('si la v2 falla, se avisa de la v2', () => {
+    const rota = { ...v2, ultimaEjecucion: { at: horasAntes(2), resultado: 'error' as const } }
+    const s = saludConvocatorias({ clave: 'bdns', titulo: 'BDNS', ultimaImportada: diasAntes(1), patron: PATRON_BDNS, maxDias: 8 }, makeCon(v1, rota), AHORA)
+    expect(s.color).toBe('rojo')
+    expect(s.frase).toContain('BDNS España v2')
+  })
+
+  it('Make: las v1 sustituidas no cuentan como aviso; otro desactivado sí', () => {
+    const s = saludMake(makeCon(v1, v2, ga1, ga2), AHORA)
+    expect(s.color).toBe('verde')
+    expect(s.frase).toBe('Los 2 escenarios funcionan.')
+    expect(s.detalles?.find(d => d.texto.startsWith('Convocatorias · BDNS España:'))).toMatchObject({ color: 'gris' })
+    const conLinkedin = saludMake(makeCon(v1, v2, ga1, ga2, linkedin), AHORA)
+    expect(conLinkedin.color).toBe('ambar')
+    expect(conLinkedin.frase).toBe('1 escenario desactivado o con avisos de 3.')
+  })
+
+  it('si la v2 también se desactiva, la v1 vuelve a contar', () => {
+    expect(saludMake(makeCon(v1, { ...v2, activo: false }), AHORA).frase).toBe('2 escenarios desactivados o con avisos de 2.')
+  })
+})

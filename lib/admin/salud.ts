@@ -51,9 +51,30 @@ const sinTildes = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLo
 export const PATRON_BDNS = /bdns/
 export const PATRON_LATAM = /google ?alert|galertas/
 
+/**
+ * El escenario que se vigila para un patrón. Si hay varios (una v1 desactivada
+ * y su v2, por ejemplo), manda el activo y, entre iguales, el que se ejecutó
+ * más recientemente.
+ */
 export function buscarEscenario(make: EstadoMake, patron: RegExp): EscenarioMake | null {
   if (make.tipo !== 'ok') return null
-  return make.escenarios.find(e => patron.test(sinTildes(e.nombre))) ?? null
+  const candidatos = make.escenarios.filter(e => patron.test(sinTildes(e.nombre)))
+  const peso = (e: EscenarioMake) => [e.activo ? 1 : 0, e.ultimaEjecucion?.at ?? ''] as const
+  return candidatos.sort((a, b) => {
+    const [pa, fa] = peso(a), [pb, fb] = peso(b)
+    return pb - pa || fb.localeCompare(fa)
+  })[0] ?? null
+}
+
+/**
+ * Escenario desactivado a propósito porque lo sustituye otro activo cuyo
+ * nombre empieza igual («Convocatorias · BDNS España» → «… BDNS España v2»).
+ * Devuelve el sustituto, o null.
+ */
+export function sustitutoDe(e: EscenarioMake, escenarios: EscenarioMake[]): EscenarioMake | null {
+  if (e.activo) return null
+  const nombre = sinTildes(e.nombre).trim()
+  return escenarios.find(o => o.activo && o.id !== e.id && sinTildes(o.nombre).trim().startsWith(nombre + ' ')) ?? null
 }
 
 /** Problema de un escenario, o null si está bien. maxDias: antigüedad máxima de la última ejecución. */
@@ -74,6 +95,9 @@ export function saludMake(make: EstadoMake, ahora: Date): Semaforo {
   if (make.tipo === 'error') return { ...base, color: 'ambar', ultimoDato: null, frase: `No se pudo consultar Make: ${make.mensaje}` }
 
   const detalles: Detalle[] = make.escenarios.map(e => {
+    // Una versión antigua desactivada al pasar a la nueva no es un aviso.
+    const sustituto = sustitutoDe(e, make.escenarios)
+    if (sustituto) return { texto: `${e.nombre}: desactivado, lo sustituye «${sustituto.nombre}»`, color: 'gris' }
     const problema = problemaEscenario(e, ahora)
     const ultima = e.ultimaEjecucion ? `última ejecución ${hace(e.ultimaEjecucion.at, ahora)}` : 'sin ejecuciones'
     return {
@@ -83,16 +107,18 @@ export function saludMake(make: EstadoMake, ahora: Date): Semaforo {
   })
   const rojos = detalles.filter(d => d.color === 'rojo').length
   const ambar = detalles.filter(d => d.color === 'ambar').length
+  const sustituidos = detalles.filter(d => d.color === 'gris').length
+  const vigilados = make.escenarios.length - sustituidos
   const ultimas = make.escenarios.map(e => e.ultimaEjecucion?.at).filter((x): x is string => !!x).sort()
   return {
     ...base,
     color: rojos ? 'rojo' : ambar ? 'ambar' : 'verde',
     ultimoDato: ultimas[ultimas.length - 1] ?? null,
     frase: rojos
-      ? `${rojos} ${rojos === 1 ? 'escenario con problemas' : 'escenarios con problemas'} de ${make.escenarios.length}.`
+      ? `${rojos} ${rojos === 1 ? 'escenario con problemas' : 'escenarios con problemas'} de ${vigilados}.`
       : ambar
-        ? `${ambar} ${ambar === 1 ? 'escenario desactivado o con avisos' : 'escenarios desactivados o con avisos'} de ${make.escenarios.length}.`
-        : `Los ${make.escenarios.length} escenarios funcionan.`,
+        ? `${ambar} ${ambar === 1 ? 'escenario desactivado o con avisos' : 'escenarios desactivados o con avisos'} de ${vigilados}.`
+        : `Los ${vigilados} escenarios funcionan.`,
     detalles,
   }
 }
