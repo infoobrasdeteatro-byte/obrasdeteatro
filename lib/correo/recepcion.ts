@@ -20,7 +20,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { verificarFirma, type CabecerasFirma } from './firma'
 import { detectarOrigen, leerDirecciones, type Cabeceras } from './direcciones'
-import { clasificar } from './clasificacion'
+import { clasificarCorreo, type ReglaRemitente } from './clasificacion'
 
 export const RESEND_API = 'https://api.resend.com'
 const TIEMPO_MAX_MS = 8_000
@@ -71,6 +71,8 @@ export type FilaCorreo = {
   html: string | null
   adjuntos: { nombre: string; tipo: string | null; tamano: number | null }[]
   categoria: 'persona' | 'servicio'
+  /** Por qué se clasificó así (ver clasificacion.ts). */
+  senales: string[]
   nota_interna: string | null
 }
 
@@ -78,12 +80,16 @@ export type Respuesta = { status: number; cuerpo: Record<string, unknown> }
 
 const recortar = (s: string | null | undefined, max: number) => (s ? (s.length > max ? s.slice(0, max) : s) : null)
 
-/** Puro: la fila que se guarda, a partir del correo completo (o solo del aviso). */
-export function construirFila(id: string, c: Omit<CorreoResend, 'id'>, nota: string | null = null): FilaCorreo {
+/**
+ * Puro: la fila que se guarda, a partir del correo completo (o solo del aviso).
+ * Se clasifica con las cabeceras, el cuerpo y los remitentes marcados a mano.
+ */
+export function construirFila(id: string, c: Omit<CorreoResend, 'id'>, nota: string | null = null, reglas: readonly ReglaRemitente[] = []): FilaCorreo {
   const remitente = leerDirecciones(c.from ?? null)[0] ?? null
   const { buzon, destino } = detectarOrigen(c.headers, { to: c.to, cc: c.cc, from: c.from })
   const html = c.html && c.html.length <= MAX_HTML ? c.html : null
   const notas = [nota, c.html && !html ? 'El HTML era demasiado grande y no se guardó: se ve en el buzón original.' : null].filter(Boolean)
+  const { categoria, senales } = clasificarCorreo({ remitente: remitente?.email, cabeceras: c.headers, asunto: c.subject, texto: c.text, html: c.html }, reglas)
   return {
     resend_email_id: id,
     recibido_at: c.created_at && !Number.isNaN(Date.parse(c.created_at)) ? new Date(c.created_at).toISOString() : new Date().toISOString(),
@@ -100,7 +106,8 @@ export function construirFila(id: string, c: Omit<CorreoResend, 'id'>, nota: str
       tipo: a.content_type ?? null,
       tamano: typeof a.size === 'number' ? a.size : null,
     })),
-    categoria: clasificar(remitente?.email),
+    categoria,
+    senales,
     nota_interna: notas.length ? notas.join(' ') : null,
   }
 }
@@ -143,17 +150,21 @@ export async function procesarAviso(cuerpo: string, firma: CabecerasFirma, e: En
   if (errorLectura) return { status: 500, cuerpo: { error: 'No se pudo comprobar el correo' } }
   if (existe) return { status: 200, cuerpo: { duplicado: true } }
 
+  // Remitentes marcados a mano en el panel. Si no se pueden leer, se clasifica sin ellos.
+  const { data: reglasLeidas } = await e.servicio.from('correo_remitentes').select('patron, categoria')
+  const reglas = (reglasLeidas ?? []) as ReglaRemitente[]
+
   let fila: FilaCorreo
   const metadatos = { ...aviso.data, created_at: aviso.data?.created_at ?? aviso.created_at }
   if (!e.clave?.trim()) {
-    fila = construirFila(id, metadatos, 'Sin clave de Resend para leer el contenido (RESEND_RECEIVING_API_KEY): solo se guardaron los datos del aviso.')
+    fila = construirFila(id, metadatos, 'Sin clave de Resend para leer el contenido (RESEND_RECEIVING_API_KEY): solo se guardaron los datos del aviso.', reglas)
   } else {
     try {
       const completo = await recuperarCorreo(id, e.clave.trim(), e.fetcher)
-      fila = construirFila(id, { ...metadatos, ...completo, created_at: completo.created_at ?? metadatos.created_at })
+      fila = construirFila(id, { ...metadatos, ...completo, created_at: completo.created_at ?? metadatos.created_at }, null, reglas)
     } catch (err) {
       if (err instanceof ErrorResend && (err.status === 401 || err.status === 403)) {
-        fila = construirFila(id, metadatos, `La clave de Resend no puede leer correos recibidos (${err.status}): usa una con permiso «Full access» en RESEND_RECEIVING_API_KEY. Solo se guardaron los datos del aviso.`)
+        fila = construirFila(id, metadatos, `La clave de Resend no puede leer correos recibidos (${err.status}): usa una con permiso «Full access» en RESEND_RECEIVING_API_KEY. Solo se guardaron los datos del aviso.`, reglas)
       } else {
         return { status: 502, cuerpo: { error: 'No se pudo recuperar el correo de Resend' } }
       }

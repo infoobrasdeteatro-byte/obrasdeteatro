@@ -65,3 +65,14 @@ export function tamano(bytes: number | null | undefined): string {
   if (kb < 1024) return `${kb.toLocaleString('es-ES', { maximumFractionDigits: 1 })} KB`
   return `${(kb / 1024).toLocaleString('es-ES', { maximumFractionDigits: 1 })} MB`
 }
+
+/** Para un LIKE/ILIKE: la barra, el «%» y el «_» de una dirección no son comodines. */
+export function literalLike(v: string): string {
+  return v.replace(/[\\%_]/g, c => `\\${c}`)
+}
+
+/** Texto del aviso al eliminar: deja claro que solo se borra la copia del panel. */
+export function avisoEliminar(n: number): string {
+  const cuantos = n === 1 ? 'la copia de este correo' : `las copias de estos ${n} correos`
+  return `Se borrarán ${cuantos} del panel. El original NO se borra: sigue en hola@ (Arsys) o en Gmail.\n\nNo se puede deshacer. ¿Eliminar?`
+}

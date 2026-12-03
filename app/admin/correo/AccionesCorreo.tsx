@@ -2,25 +2,29 @@
 
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { cambiarCategoria, cambiarEstado, guardarNota, marcarLeido } from './acciones'
-import type { EstadoCorreo } from '@/lib/correo/presentacion'
+import { archivarRemitente, cambiarCategoria, cambiarEstado, eliminarVarios, guardarNota, marcarLeido, marcarRemitente } from './acciones'
+import { avisoEliminar, type EstadoCorreo } from '@/lib/correo/presentacion'
+import { dominioDe } from '@/lib/correo/clasificacion'
 
 type Props = {
   id: string
   estado: EstadoCorreo
   categoria: 'persona' | 'servicio'
+  remitente: string | null
   nota: string | null
   responder: string | null
   esGmail: boolean
 }
 
 /** Botones del detalle de un correo. Al abrir uno nuevo, pasa a leído. */
-export default function AccionesCorreo({ id, estado, categoria, nota, responder, esGmail }: Props) {
+export default function AccionesCorreo({ id, estado, categoria, remitente, nota, responder, esGmail }: Props) {
   const router = useRouter()
   const [pendiente, iniciar] = useTransition()
   const [texto, setTexto] = useState(nota ?? '')
   const [aviso, setAviso] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null)
   const yaMarcado = useRef(false)
+  const [alcance, setAlcance] = useState<'direccion' | 'dominio'>('direccion')
+  const dominio = remitente ? dominioDe(remitente) : null
 
   useEffect(() => {
     if (estado !== 'nuevo' || yaMarcado.current) return
@@ -35,6 +39,16 @@ export default function AccionesCorreo({ id, estado, categoria, nota, responder,
   })
 
   const boton = { padding: '8px 14px', fontSize: '13px', width: 'auto' } as const
+
+  const conN = (accion: () => Promise<{ ok: true; n: number } | { error: string }>, hecho: (n: number) => string, despues?: () => void) => iniciar(async () => {
+    const r = await accion()
+    setAviso('error' in r ? { tipo: 'error', texto: r.error } : { tipo: 'ok', texto: hecho(r.n) })
+    if ('ok' in r) { if (despues) despues(); else router.refresh() }
+  })
+  const eliminar = () => {
+    if (!window.confirm(avisoEliminar(1))) return
+    conN(() => eliminarVarios([id]), () => 'Copia eliminada del panel.', () => router.push('/admin/correo'))
+  }
 
   return (
     <div className="account-card" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -64,6 +78,33 @@ export default function AccionesCorreo({ id, estado, categoria, nota, responder,
         </button>
       </div>
 
+      {remitente && (
+        <div className="correo-remitente-acciones">
+          <span className="obras-stat-label" style={{ display: 'block' }}>Remitente: {remitente}</span>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <button type="button" className="ds-btn-secondary" style={boton} disabled={pendiente}
+              onClick={() => conN(() => archivarRemitente(remitente), n => n ? `${n} ${n === 1 ? 'correo archivado' : 'correos archivados'} de ${remitente}.` : 'No quedaba ninguno sin archivar.')}>
+              Archivar todos los de este remitente
+            </button>
+            <select className="ds-select" style={{ width: 'auto', fontSize: '13px' }} value={alcance} aria-label="Alcance"
+              onChange={e => setAlcance(e.target.value as 'direccion' | 'dominio')}>
+              <option value="direccion">Esta dirección</option>
+              {dominio && <option value="dominio">Todo {dominio}</option>}
+            </select>
+            <button type="button" className="ds-btn-secondary" style={boton} disabled={pendiente}
+              onClick={() => conN(() => marcarRemitente(remitente, alcance, 'servicio'),
+                n => `Marcado como servicio. Sus próximos correos irán solos a Servicios${n ? `; ${n} ya recibidos se han movido` : ''}.`)}>
+              Marcar remitente como servicio
+            </button>
+            <button type="button" className="table-link" disabled={pendiente}
+              onClick={() => conN(() => marcarRemitente(remitente, alcance, 'persona'),
+                n => `Marcado como persona: sus correos irán siempre a Personas${n ? `; ${n} ya recibidos se han movido` : ''}.`)}>
+              o como persona
+            </button>
+          </div>
+        </div>
+      )}
+
       <div>
         <label htmlFor="nota-interna" className="obras-stat-label" style={{ display: 'block' }}>Nota interna</label>
         <textarea id="nota-interna" className="ds-textarea" value={texto} maxLength={4000} rows={3}
@@ -71,6 +112,11 @@ export default function AccionesCorreo({ id, estado, categoria, nota, responder,
         <button type="button" className="ds-btn-secondary" style={{ ...boton, marginTop: '8px' }}
           disabled={pendiente || texto.trim() === (nota ?? '').trim()}
           onClick={() => ejecutar(() => guardarNota(id, texto), 'Nota guardada.')}>Guardar nota</button>
+      </div>
+
+      <div>
+        <button type="button" className="ds-btn-secondary correo-btn-eliminar" style={boton} disabled={pendiente} onClick={eliminar}>Eliminar del panel</button>
+        <p className="ds-form-hint" style={{ marginTop: '6px' }}>Solo borra la copia de aquí: el original sigue en hola@ o en Gmail.</p>
       </div>
 
       {aviso && (

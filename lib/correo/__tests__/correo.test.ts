@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { firmar, verificarFirma } from '../firma'
 import { detectarOrigen, etiquetaDestino, leerDirecciones } from '../direcciones'
-import { clasificar } from '../clasificacion'
+import { clasificar, clasificarCorreo, explicarSenal, normalizarPatron, reglaQueAplica, senalesCabeceras } from '../clasificacion'
 import { documentoAislado, sanearHtml, CSP_CORREO, SANDBOX_CORREO } from '../html'
 import { asuntoRespuesta, enlaceResponder, leerFiltros, queryFiltros, tamano } from '../presentacion'
 import { limiteConservacion } from '../conservacion'
@@ -125,6 +125,82 @@ describe('clasificación persona / servicio', () => {
   })
 })
 
+describe('clasificación: los casos reales de «Personas» (diciembre de 2026)', () => {
+  it.each([
+    ['unread-messages@mail.instagram.com', 'dominio-servicio'],
+    ['stories-recap@mail.instagram.com', 'dominio-servicio'],
+    ['newsletter.1000empresas@empresaspolar.com', 'remitente-automatico'],
+    ['hi@mailing.windsor.ai', 'dominio-servicio'],
+    ['info@mail.rocket.new', 'subdominio-envio'],
+    ['info@members.netflix.com', 'dominio-servicio'],
+    ['invoice+statements@mail.anthropic.com', 'dominio-servicio'],
+    ['news@team.semrush.com', 'dominio-servicio'],
+    ['support@codepen.io', 'dominio-servicio'],
+    ['marian.rodriguez@ahrefs.com', 'dominio-servicio'],
+    ['boletin@obrasdeteatro.com', 'sistema'],
+    ['hola@obrasdeteatro.com', 'sistema'],
+    ['no-reply@obrasdeteatro.com', 'sistema'],
+  ])('%s → servicio (%s)', (remitente, senal) => {
+    expect(clasificarCorreo({ remitente })).toEqual({ categoria: 'servicio', senales: [senal] })
+  })
+
+  it('una persona que escribe sigue en «Personas», también al responder a un boletín', () => {
+    expect(clasificarCorreo({ remitente: 'alkantaracarballido@gmail.com', asunto: 'Colaboración con obrasdeteatro.com', texto: 'Hola, os escribo…' }).categoria).toBe('persona')
+    // Una respuesta puede citar el pie de baja del correo original: no cuenta.
+    expect(clasificarCorreo({ remitente: 'ana@teatro.es', asunto: 'Re: Proscenio', texto: '> Si no quieres recibirlo, darte de baja aquí' }).categoria).toBe('persona')
+  })
+
+  it('el pie de baja en el cuerpo delata un boletín de un remitente desconocido', () => {
+    expect(clasificarCorreo({ remitente: 'comunicacio@mariacanals.org', asunto: 'Concurs', html: '<p>Si no vols rebre més correus, <a href="#">donar-te de baixa</a></p>' }))
+      .toEqual({ categoria: 'servicio', senales: ['pie-de-baja'] })
+    expect(clasificarCorreo({ remitente: 'x@y.es', texto: 'To unsubscribe, click here' }).categoria).toBe('servicio')
+  })
+})
+
+describe('cabeceras de envío masivo', () => {
+  it('List-Unsubscribe, List-Id, Precedence bulk/list/junk y Auto-Submitted', () => {
+    expect(senalesCabeceras({ 'List-Unsubscribe': '<mailto:x@y>', 'list-id': 'Boletín <b.x.org>', Precedence: 'bulk', 'Auto-Submitted': 'auto-generated' }))
+      .toEqual(['auto-submitted', 'precedence', 'list-id', 'list-unsubscribe'])
+  })
+  it('Auto-Submitted: no y Precedence normal no cuentan', () => {
+    expect(senalesCabeceras({ 'auto-submitted': 'no', precedence: 'first-class' })).toEqual([])
+    expect(senalesCabeceras(null)).toEqual([])
+  })
+  it('una cabecera basta para que un remitente cualquiera sea «servicio»', () => {
+    expect(clasificarCorreo({ remitente: 'ana@teatro.es', cabeceras: { precedence: 'list' } })).toEqual({ categoria: 'servicio', senales: ['precedence'] })
+  })
+})
+
+describe('remitentes marcados a mano', () => {
+  const reglas = [
+    { patron: 'teatro.es', categoria: 'servicio' as const },
+    { patron: 'ana@teatro.es', categoria: 'persona' as const },
+    { patron: 'semrush.com', categoria: 'persona' as const },
+  ]
+  it('la dirección exacta gana al dominio, y el dominio cubre sus subdominios', () => {
+    expect(reglaQueAplica('ana@teatro.es', reglas)?.categoria).toBe('persona')
+    expect(reglaQueAplica('avisos@mail.teatro.es', reglas)?.patron).toBe('teatro.es')
+    expect(reglaQueAplica('x@otroteatro.es', reglas)).toBeNull()
+  })
+  it('una regla manda sobre las señales automáticas (en los dos sentidos)', () => {
+    expect(clasificarCorreo({ remitente: 'news@team.semrush.com' }, reglas)).toEqual({ categoria: 'persona', senales: ['regla:semrush.com'] })
+    expect(clasificarCorreo({ remitente: 'luis@teatro.es' }, reglas)).toEqual({ categoria: 'servicio', senales: ['regla:teatro.es'] })
+  })
+  it('la verificación del reenvío de Gmail siempre es persona', () => {
+    expect(clasificarCorreo({ remitente: 'forwarding-noreply@google.com' }, [{ patron: 'google.com', categoria: 'servicio' }]).categoria).toBe('persona')
+  })
+  it('normaliza el patrón: dirección o dominio, sin «@» delante ni espacios', () => {
+    expect(normalizarPatron('  @Mail.Instagram.com ')).toBe('mail.instagram.com')
+    expect(normalizarPatron('Ana@Teatro.es')).toBe('ana@teatro.es')
+    expect(normalizarPatron('no es un dominio')).toBeNull()
+    expect(normalizarPatron('localhost')).toBeNull()
+  })
+  it('explica cada señal en castellano', () => {
+    expect(explicarSenal('list-unsubscribe')).toBe('cabecera List-Unsubscribe')
+    expect(explicarSenal('regla:teatro.es')).toBe('marcado a mano: teatro.es')
+  })
+})
+
 describe('saneado del HTML', () => {
   it('quita scripts, marcos, objetos y formularios', () => {
     const s = sanearHtml('<p>Hola</p><script>alert(1)</script><iframe src="https://x"></iframe><object data="x"></object><form action="https://x"><input name="a"><button>Ok</button></form><svg><script>1</script></svg>')
@@ -184,5 +260,19 @@ describe('presentación', () => {
   })
   it('conservación: 12 meses', () => {
     expect(limiteConservacion(new Date('2026-10-29T04:20:00Z')).toISOString()).toBe('2025-10-29T04:20:00.000Z')
+  })
+})
+
+describe('gestión en bloque', () => {
+  it('literalLike: «_» y «%» de una dirección no son comodines', async () => {
+    const { literalLike } = await import('../presentacion')
+    expect(literalLike('close_friend_updates@facebookmail.com')).toBe(String.raw`close\_friend\_updates@facebookmail.com`)
+    expect(literalLike('a%b@x.com')).toBe(String.raw`a\%b@x.com`)
+  })
+  it('el aviso de eliminar deja claro que el original no se borra', async () => {
+    const { avisoEliminar } = await import('../presentacion')
+    expect(avisoEliminar(1)).toContain('la copia de este correo')
+    expect(avisoEliminar(1)).toContain('El original NO se borra: sigue en hola@ (Arsys) o en Gmail')
+    expect(avisoEliminar(12)).toMatch(/copias de estos 12 correos/)
   })
 })
