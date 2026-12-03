@@ -7,6 +7,9 @@ import {
   type EstadoCorreo, type Filtros,
 } from '@/lib/correo/presentacion'
 import AccionesCorreo from './AccionesCorreo'
+import ListaCorreo, { type FilaLista } from './ListaCorreo'
+import QuitarRegla from './QuitarRegla'
+import { explicarSenal } from '@/lib/correo/clasificacion'
 import EnlaceTarea from '../tareas/EnlaceTarea'
 import { tareasAbiertasPorOrigen } from '@/lib/tareas/datos'
 
@@ -24,6 +27,7 @@ type Correo = {
   remitente_nombre: string | null; remitente_email: string | null; asunto: string | null
   texto: string | null; html: string | null; adjuntos: Adjunto[]
   categoria: 'persona' | 'servicio'; estado: EstadoCorreo; nota_interna: string | null; atendido_at: string | null
+  senales: string[] | null; categoria_manual: boolean | null
 }
 
 export async function Bandeja({ sesion, filtros, limite }: { sesion: SupabaseClient; filtros: Filtros; limite: number }) {
@@ -63,29 +67,20 @@ export async function Bandeja({ sesion, filtros, limite }: { sesion: SupabaseCli
       {!error && visibles.length === 0 ? (
         <div className="obras-empty"><p className="obras-empty-text">No hay correos con estos filtros.</p></div>
       ) : (
-        <ul className="correo-lista account-card">
-          {visibles.map(c => {
-            const etiqueta = etiquetaDestino(c.direccion_destino)
-            return (
-              <li key={c.id}>
-                <Link href={`/admin/correo${queryFiltros(filtros, { id: c.id })}`} className={`correo-fila${c.estado === 'nuevo' ? ' correo-fila--nuevo' : ''}`}>
-                  <span className="correo-remitente">
-                    {c.estado === 'nuevo' && <span className="correo-punto" aria-label="Nuevo" />}
-                    {c.remitente_nombre || c.remitente_email || 'Remitente desconocido'}
-                  </span>
-                  <span className="correo-asunto">{c.asunto || '(sin asunto)'}</span>
-                  <span className="correo-meta">
-                    <span className="correo-etiqueta">{etiqueta ?? c.direccion_destino ?? ETIQUETA_BUZON[c.buzon]}</span>
-                    {(c.adjuntos ?? []).length > 0 && <span title={`${c.adjuntos.length} adjuntos`} aria-label="Con adjuntos">📎 {c.adjuntos.length}</span>}
-                    {c.estado !== 'nuevo' && <span>{ETIQUETA_ESTADO[c.estado]}</span>}
-                    <time dateTime={c.recibido_at}>{fecha(c.recibido_at)}</time>
-                  </span>
-                </Link>
-              </li>
-            )
-          })}
-        </ul>
+        <ListaCorreo filas={visibles.map((c): FilaLista => ({
+          id: c.id,
+          href: `/admin/correo${queryFiltros(filtros, { id: c.id })}`,
+          remitente: c.remitente_nombre || c.remitente_email || 'Remitente desconocido',
+          asunto: c.asunto || '(sin asunto)',
+          etiqueta: etiquetaDestino(c.direccion_destino) ?? c.direccion_destino ?? ETIQUETA_BUZON[c.buzon],
+          adjuntos: (c.adjuntos ?? []).length,
+          estado: c.estado,
+          fecha: fecha(c.recibido_at),
+          fechaIso: c.recibido_at,
+        }))} />
       )}
+
+      {filtros.categoria === 'servicio' && await ReglasRemitentes({ sesion })}
 
       {hayMas && limite < POR_PAGINA * 10 && (
         <div style={{ display: 'flex', justifyContent: 'center', marginTop: '14px' }}>
@@ -99,7 +94,7 @@ export async function Bandeja({ sesion, filtros, limite }: { sesion: SupabaseCli
 export async function Detalle({ sesion, id, filtros }: { sesion: SupabaseClient; id: string; filtros: Filtros }) {
   const volver = <Link href={`/admin/correo${queryFiltros(filtros)}`} className="page-back" style={{ marginBottom: '14px' }}>← Volver a la bandeja</Link>
   const { data, error } = await sesion.from('correos_entrantes')
-    .select('id, recibido_at, buzon, direccion_destino, remitente_nombre, remitente_email, asunto, texto, html, adjuntos, categoria, estado, nota_interna, atendido_at')
+    .select('id, recibido_at, buzon, direccion_destino, remitente_nombre, remitente_email, asunto, texto, html, adjuntos, categoria, estado, nota_interna, atendido_at, senales, categoria_manual')
     .eq('id', id).maybeSingle()
   const c = data as Correo | null
   if (error || !c) {
@@ -122,6 +117,7 @@ export async function Detalle({ sesion, id, filtros }: { sesion: SupabaseClient;
           <dt>Buzón</dt><dd>{ETIQUETA_BUZON[c.buzon]}</dd>
           <dt>Recibido</dt><dd>{fecha(c.recibido_at)}</dd>
           <dt>Estado</dt><dd>{ETIQUETA_ESTADO[c.estado]}{c.atendido_at ? ` · ${fecha(c.atendido_at)}` : ''} · {c.categoria === 'persona' ? 'Persona' : 'Servicio'}</dd>
+          <dt>Por qué</dt><dd>{c.categoria_manual ? 'cambiado a mano' : (c.senales ?? []).length ? (c.senales ?? []).map(explicarSenal).join(' · ') : 'ninguna señal de envío automático'}</dd>
         </dl>
 
         {c.html ? (
@@ -150,8 +146,33 @@ export async function Detalle({ sesion, id, filtros }: { sesion: SupabaseClient;
       </article>
 
       {/* Clave solo el id: tras «Volver a nuevo» no se vuelve a montar ni a marcar como leído. */}
-      <AccionesCorreo key={c.id} id={c.id} estado={c.estado} categoria={c.categoria}
+      <AccionesCorreo key={c.id} id={c.id} estado={c.estado} categoria={c.categoria} remitente={c.remitente_email}
         nota={c.nota_interna} responder={enlaceResponder(c)} esGmail={c.buzon === 'gmail'} />
     </>
+  )
+}
+
+/** Remitentes marcados a mano: sus correos se clasifican solos. Se ven en la pestaña Servicios. */
+async function ReglasRemitentes({ sesion }: { sesion: SupabaseClient }) {
+  const { data, error } = await sesion.from('correo_remitentes').select('id, patron, categoria, created_at').order('patron')
+  const reglas = (data ?? []) as { id: string; patron: string; categoria: 'persona' | 'servicio'; created_at: string }[]
+  return (
+    <section className="account-card" style={{ marginTop: '16px' }}>
+      <h2 className="obras-stat-label" style={{ marginBottom: '8px' }}>Remitentes marcados a mano</h2>
+      {error ? (
+        <p className="ds-form-hint">No se pudieron leer: {error.message}</p>
+      ) : reglas.length === 0 ? (
+        <p className="ds-form-hint">Ninguno todavía. Desde un correo, «Marcar remitente como servicio» hace que sus próximos correos se clasifiquen solos.</p>
+      ) : (
+        <ul className="correo-reglas">
+          {reglas.map(r => (
+            <li key={r.id}>
+              <span><strong>{r.patron}</strong>{r.patron.includes('@') ? '' : ' (todo el dominio)'} → {r.categoria === 'servicio' ? 'Servicio' : 'Persona'}</span>
+              <QuitarRegla id={r.id} patron={r.patron} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }

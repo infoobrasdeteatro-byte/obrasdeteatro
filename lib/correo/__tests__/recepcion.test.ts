@@ -6,11 +6,12 @@ const SECRETO = `whsec_${Buffer.from('clave-de-prueba-del-webhook-0123').toStrin
 const AHORA = 1_793_000_000
 
 /** Cliente de servicio en memoria: solo lo que usa procesarAviso. */
-function servicioFalso() {
+function servicioFalso(reglas: { patron: string; categoria: string }[] = []) {
   const filas: Record<string, unknown>[] = []
   let chocarAlInsertar = false
   const cliente = {
     from: (tabla: string) => {
+      if (tabla === 'correo_remitentes') return { select: async () => ({ data: reglas, error: null }) }
       if (tabla !== 'correos_entrantes') throw new Error(`tabla inesperada ${tabla}`)
       return {
         select: () => ({
@@ -152,5 +153,33 @@ describe('construirFila', () => {
     const f = construirFila('h1', { from: 'a@b.com', html: 'x'.repeat(1_500_001), text: 't' })
     expect(f.html).toBeNull()
     expect(f.nota_interna).toContain('demasiado grande')
+  })
+})
+
+describe('clasificación al recibir', () => {
+  const firmadoAviso = (id: string) => { const c = aviso(id); return { c, f: firmado(c) } }
+
+  it('con cabecera List-Unsubscribe es «servicio» aunque el remitente parezca una persona', async () => {
+    const s = servicioFalso()
+    const { fetcher } = fetchFalso(200, { ...COMPLETO, headers: { ...COMPLETO.headers, 'list-unsubscribe': '<mailto:baja@teatro.es>' } })
+    const { c, f } = firmadoAviso('e1')
+    await procesarAviso(c, f, { secreto: SECRETO, clave: 're_full', servicio: s.cliente, fetcher, ahoraS: AHORA })
+    expect(s.filas[0]).toMatchObject({ categoria: 'servicio', senales: ['list-unsubscribe'] })
+  })
+
+  it('un remitente marcado a mano en el panel manda', async () => {
+    const s = servicioFalso([{ patron: 'teatro.es', categoria: 'servicio' }])
+    const { fetcher } = fetchFalso()
+    const { c, f } = firmadoAviso('e1')
+    await procesarAviso(c, f, { secreto: SECRETO, clave: 're_full', servicio: s.cliente, fetcher, ahoraS: AHORA })
+    expect(s.filas[0]).toMatchObject({ categoria: 'servicio', senales: ['regla:teatro.es'] })
+  })
+
+  it('sin señales sigue siendo «persona»', async () => {
+    const s = servicioFalso()
+    const { fetcher } = fetchFalso()
+    const { c, f } = firmadoAviso('e1')
+    await procesarAviso(c, f, { secreto: SECRETO, clave: 're_full', servicio: s.cliente, fetcher, ahoraS: AHORA })
+    expect(s.filas[0]).toMatchObject({ categoria: 'persona', senales: [] })
   })
 })
