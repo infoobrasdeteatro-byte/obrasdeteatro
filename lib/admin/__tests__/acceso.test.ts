@@ -37,11 +37,11 @@ describe('guard de roles del Master Control', () => {
 })
 
 describe('secciones', () => {
-  it('son 18 en cinco grupos', () => {
-    expect(GRUPOS_SECCIONES.flatMap(g => g.secciones)).toHaveLength(18)
+  it('son 19 en cinco grupos', () => {
+    expect(GRUPOS_SECCIONES.flatMap(g => g.secciones)).toHaveLength(19)
     expect(GRUPOS_SECCIONES.map(g => g.titulo)).toEqual(['Moderación', 'Catálogos', 'Comunidad', 'Equipo', 'Comunicación'])
   })
-  it('moderación no ve Embajadores, Elenco Fundador, Avisos de perfil, Recordatorio de confirmación ni Correo entrante', () => {
+  it('moderación no ve Embajadores, Elenco Fundador, Avisos de perfil, Recordatorio de confirmación, Correo entrante ni LinkedIn', () => {
     const hrefs = seccionesVisibles(false).flatMap(g => g.secciones.map(s => s.href))
     expect(hrefs).toHaveLength(13)
     expect(hrefs).toContain('/admin/tareas')
@@ -50,7 +50,8 @@ describe('secciones', () => {
     expect(hrefs).not.toContain('/admin/avisos-perfil')
     expect(hrefs).not.toContain('/admin/recordatorio-confirmacion')
     expect(hrefs).not.toContain('/admin/correo')
-    expect(seccionesVisibles(true).flatMap(g => g.secciones)).toHaveLength(18)
+    expect(hrefs).not.toContain('/admin/linkedin')
+    expect(seccionesVisibles(true).flatMap(g => g.secciones)).toHaveLength(19)
   })
 })
 
@@ -71,6 +72,8 @@ describe('requiere tu atención', () => {
     expect(elementosAtencion({ avisos: 4, recordatorios: 2 }, true).map(x => x.clave)).toEqual(['avisos', 'recordatorios'])
     expect(elementosAtencion({ correo: 3 }, false)).toEqual([])
     expect(elementosAtencion({ correo: 1 }, true)[0]).toMatchObject({ texto: '1 correo sin atender', href: '/admin/correo?estado=pendientes' })
+    expect(elementosAtencion({ linkedin: 2 }, false)).toEqual([])
+    expect(elementosAtencion({ linkedin: 2 }, true)[0]).toMatchObject({ texto: '2 publicaciones de LinkedIn por revisar', href: '/admin/linkedin' })
   })
   it('totalColas suma las colas de una sección', () => {
     expect(totalColas({ reclamaciones: 2, sugerencias: 3 }, ['reclamaciones', 'sugerencias'])).toBe(5)

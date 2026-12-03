@@ -12,8 +12,8 @@ import { PLAZAS_ELENCO } from '@/lib/elenco/textos'
 import { leerEstadoMake } from './make'
 import { contar } from './colas'
 import {
-  PATRON_BDNS, PATRON_LATAM, saludConvocatorias, saludCorreo, saludMake, saludMediateca, saludNoticias, saludProscenio,
-  type ProgramaSalud, type Semaforo,
+  PATRON_BDNS, PATRON_LATAM, saludConvocatorias, saludCorreo, saludLinkedin, saludMake, saludMediateca, saludNoticias, saludProscenio,
+  type ProgramaSalud, type PublicacionSalud, type Semaforo,
 } from './salud'
 
 /** Lotes con que la Redacción importa desde Make (ver /api/convocatorias/import). */
@@ -37,7 +37,7 @@ export async function cargarSalud(sesion: SupabaseClient, ahora: Date, esAdmin =
   const ultimaConvocatoria = (lote: string) => ultimaFecha(
     sesion.from('calls').select('created_at').like('lote', `${lote}%`).order('created_at', { ascending: false }).limit(1), 'created_at')
 
-  const [make, ultimaNoticia, fuentes, bdns, latam, programas, config, envio, ultimoCorreo] = await Promise.all([
+  const [make, ultimaNoticia, fuentes, bdns, latam, programas, config, envio, ultimoCorreo, linkedin] = await Promise.all([
     leerEstadoMake(),
     ultimaFecha(sesion.from('noticias').select('created_at').order('created_at', { ascending: false }).limit(1), 'created_at'),
     sesion.from('noticias_fuentes').select('activa'),
@@ -47,6 +47,11 @@ export async function cargarSalud(sesion: SupabaseClient, ahora: Date, esAdmin =
     sesion.from('boletin_config').select('nombre, activo, dia_envio').maybeSingle(),
     sesion.from('boletin_envios').select('enviado_at, destinatarios, errores').eq('es_prueba', false).order('enviado_at', { ascending: false }).limit(1),
     esAdmin ? ultimaFecha(sesion.from('correos_entrantes').select('recibido_at').order('recibido_at', { ascending: false }).limit(1), 'recibido_at') : Promise.resolve(null),
+    // LinkedIn: lo de las últimas 8 semanas (la RLS solo deja leer a admin).
+    esAdmin
+      ? sesion.from('linkedin_publicaciones').select('lote, estado, fecha_prevista, publicada_at, error, titulo')
+        .gte('created_at', new Date(ahora.getTime() - 56 * 86_400_000).toISOString()).limit(200)
+      : Promise.resolve(null),
   ])
 
   const listaFuentes = (fuentes.data ?? []) as { activa: boolean }[]
@@ -66,6 +71,7 @@ export async function cargarSalud(sesion: SupabaseClient, ahora: Date, esAdmin =
   }
   if (esAdmin) {
     semaforos.push(saludCorreo({ configurado: !!process.env.RESEND_INBOUND_WEBHOOK_SECRET?.trim(), ultimo: ultimoCorreo, sinAtender: null }, ahora))
+    semaforos.push(saludLinkedin((linkedin?.data ?? null) as PublicacionSalud[] | null, ahora, linkedin?.error?.message ?? null))
   }
   semaforos.push(saludMake(make, ahora))
   return semaforos

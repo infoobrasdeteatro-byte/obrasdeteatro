@@ -8,6 +8,8 @@
     { "path": "/api/cron/boletin", "schedule": "0 7 * * *" },
     { "path": "/api/cron/correo-entrante", "schedule": "20 4 * * *" },
     { "path": "/api/cron/elenco", "schedule": "0 6 * * *" },
-    { "path": "/api/cron/embajadores", "schedule": "10 6 * * *" }
+    { "path": "/api/cron/embajadores", "schedule": "10 6 * * *" },
+    { "path": "/api/cron/linkedin-preparar", "schedule": "0 7 * * 1" },
+    { "path": "/api/cron/linkedin-publicar", "schedule": "30 9 * * *" }
   ]
 }

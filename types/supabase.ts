@@ -1720,6 +1720,75 @@ export type Database = {
         }
         Relationships: []
       }
+      linkedin_publicaciones: {
+        Row: {
+          aprobada_at: string | null
+          aprobada_por: string | null
+          created_at: string
+          enlace_url: string
+          error: string | null
+          estado: string
+          fecha_prevista: string
+          id: string
+          imagen_url: string | null
+          intentos: number
+          lote: string
+          make_ejecucion: string | null
+          publicacion_url: string | null
+          publicada_at: string | null
+          tema: string
+          texto: string
+          texto_alternativo: string | null
+          tipo: string
+          titulo: string
+          updated_at: string
+        }
+        Insert: {
+          aprobada_at?: string | null
+          aprobada_por?: string | null
+          created_at?: string
+          enlace_url: string
+          error?: string | null
+          estado?: string
+          fecha_prevista: string
+          id?: string
+          imagen_url?: string | null
+          intentos?: number
+          lote: string
+          make_ejecucion?: string | null
+          publicacion_url?: string | null
+          publicada_at?: string | null
+          tema: string
+          texto: string
+          texto_alternativo?: string | null
+          tipo: string
+          titulo: string
+          updated_at?: string
+        }
+        Update: {
+          aprobada_at?: string | null
+          aprobada_por?: string | null
+          created_at?: string
+          enlace_url?: string
+          error?: string | null
+          estado?: string
+          fecha_prevista?: string
+          id?: string
+          imagen_url?: string | null
+          intentos?: number
+          lote?: string
+          make_ejecucion?: string | null
+          publicacion_url?: string | null
+          publicada_at?: string | null
+          tema?: string
+          texto?: string
+          texto_alternativo?: string | null
+          tipo?: string
+          titulo?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       mediateca_episodios: {
         Row: {
           id: string

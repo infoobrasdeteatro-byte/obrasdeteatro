@@ -1122,6 +1122,33 @@ body {
 }
 .admin-header-actions > * { white-space: nowrap; flex-shrink: 0; }
 
+/* ═══ LinkedIn (/admin/linkedin) ═══ */
+.li-grupo { font-family: var(--serif); font-size: 20px; color: var(--black); margin-bottom: 12px; font-weight: normal; }
+.li-grupo span { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-left: 6px; }
+.li-tarjeta { margin-bottom: 16px; }
+.li-cabecera { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.li-tipo { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.li-titulo { font-family: var(--serif); font-size: 18px; color: var(--black); font-weight: normal; margin-top: 2px; overflow-wrap: anywhere; }
+.li-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; font-size: 12px; color: var(--muted); }
+.li-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.li-cuerpo > :only-child { grid-column: 1 / -1; max-width: 552px; }
+.li-editor .ds-textarea { min-height: 260px; font-size: 14px; line-height: 1.5; }
+.li-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
+.li-acciones .ds-btn-primary, .li-acciones .ds-btn-secondary { width: auto; padding: 9px 18px; font-size: 13px; }
+.li-vista { border: 1px solid var(--border); border-radius: 8px; background: #fff; overflow: hidden; font-family: -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; color: rgba(0,0,0,0.9); }
+.li-vista-autor { display: flex; align-items: center; gap: 8px; padding: 12px 16px 8px; }
+.li-vista-avatar { width: 48px; height: 48px; flex-shrink: 0; display: grid; place-items: center; background: #1a1a1a; color: #fff; font-family: var(--serif); font-size: 18px; }
+.li-vista-nombre { font-size: 14px; font-weight: 600; }
+.li-vista-sub { font-size: 12px; color: rgba(0,0,0,0.6); }
+.li-vista-texto { padding: 0 16px 12px; font-size: 14px; line-height: 1.43; white-space: pre-wrap; overflow-wrap: anywhere; }
+.li-vista-imagen { display: block; width: 100%; aspect-ratio: 1.91 / 1; object-fit: cover; background: #f3f2ef; }
+.li-vista-enlace { padding: 8px 16px 12px; font-size: 12px; color: rgba(0,0,0,0.6); overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .li-cuerpo { grid-template-columns: 1fr; }
+  .li-meta { align-items: flex-start; }
+  .li-acciones .ds-btn-primary, .li-acciones .ds-btn-secondary { flex: 1 1 auto; }
+}
+
 /* ═══ Master Control (/admin) ═══ */
 .mc-al-dia { font-size: 14px; color: #166534; font-weight: 500; }
 .mc-atencion { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }

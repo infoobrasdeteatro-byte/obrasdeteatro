@@ -48,6 +48,7 @@ export const COLAS: Cola[] = [
   { clave: 'tareas_urgentes', href: '/admin/tareas?vista=todas&prioridad=urgente', uno: 'tarea urgente', varios: 'tareas urgentes' },
   { clave: 'tareas', href: '/admin/tareas', uno: 'tarea abierta', varios: 'tareas abiertas', soloContador: true },
   { clave: 'correo', href: '/admin/correo?estado=pendientes', uno: 'correo sin atender', varios: 'correos sin atender', soloAdmin: true },
+  { clave: 'linkedin', href: '/admin/linkedin', uno: 'publicación de LinkedIn por revisar', varios: 'publicaciones de LinkedIn por revisar', soloAdmin: true },
 ]
 
 /** null = no se pudo contar (se muestra como aviso, no como cero). */
@@ -96,7 +97,7 @@ export async function cargarPendientes(sesion: SupabaseClient, servicio: Supabas
   const tareas = consultasRecuentoTareas(sesion)
   const n = (tabla: string, estado: string) => sesion.from(tabla).select('id', { count: 'exact', head: true }).eq('estado', estado)
 
-  const [noticias, castings, reportes, convocatorias, cartelera, verificaciones, reclamaciones, sugerencias, avisos, recordatorios, correo, tareasAbiertas, tareasVencidas, tareasUrgentes] = await Promise.all([
+  const [noticias, castings, reportes, convocatorias, cartelera, verificaciones, reclamaciones, sugerencias, avisos, recordatorios, correo, tareasAbiertas, tareasVencidas, tareasUrgentes, linkedin] = await Promise.all([
     contar(n('noticias', ESTADO_PENDIENTE.noticias)),
     contar(n('castings', ESTADO_PENDIENTE.castings)),
     contar(n('casting_reportes', ESTADO_PENDIENTE.reportes)),
@@ -112,12 +113,16 @@ export async function cargarPendientes(sesion: SupabaseClient, servicio: Supabas
       ? contar(sesion.from('correos_entrantes').select('id', { count: 'exact', head: true }).eq('categoria', 'persona').in('estado', ESTADOS_SIN_ATENDER))
       : Promise.resolve(undefined),
     contar(tareas.abiertas), contar(tareas.vencidas), contar(tareas.urgentes),
+    // Borradores de LinkedIn sin revisar y los que fallaron (la RLS solo deja leer a admin).
+    esAdmin
+      ? contar(sesion.from('linkedin_publicaciones').select('id', { count: 'exact', head: true }).in('estado', ['pendiente', 'error']))
+      : Promise.resolve(undefined),
   ])
 
   const p: Pendientes = {
     noticias, castings, reportes, convocatorias, cartelera, verificaciones, reclamaciones, sugerencias,
     tareas: tareasAbiertas, tareas_vencidas: tareasVencidas, tareas_urgentes: tareasUrgentes,
   }
-  if (esAdmin) { p.avisos = avisos ?? null; p.recordatorios = recordatorios ?? null; p.correo = correo ?? null }
+  if (esAdmin) { p.avisos = avisos ?? null; p.recordatorios = recordatorios ?? null; p.correo = correo ?? null; p.linkedin = linkedin ?? null }
   return p
 }
