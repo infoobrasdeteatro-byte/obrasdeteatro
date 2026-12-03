@@ -5,7 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { leerAcceso } from '@/lib/admin/acceso'
-import { EDITABLES, fechaCanaria, validarEdicion, type Edicion, type Estado } from '@/lib/linkedin/publicaciones'
+import { EDITABLES, esEnlaceLinkedin, esSinConfirmar, fechaCanaria, validarEdicion, type Edicion, type Estado } from '@/lib/linkedin/publicaciones'
 import { prepararLote } from '@/lib/linkedin/preparar'
 import { publicarAprobadas } from '@/lib/linkedin/publicar'
 
@@ -26,19 +26,26 @@ async function admin(): Promise<string | null> {
 type Respuesta = { ok: true; texto: string } | { ok: false; texto: string }
 const NO_ADMIN: Respuesta = { ok: false, texto: 'Solo administración.' }
 
-async function estadoActual(id: string): Promise<Estado | null> {
-  const { data } = await createServiceClient().from('linkedin_publicaciones').select('estado').eq('id', id).maybeSingle()
-  return (data?.estado as Estado | undefined) ?? null
+async function estadoActual(id: string): Promise<{ estado: Estado; error: string | null } | null> {
+  const { data } = await createServiceClient().from('linkedin_publicaciones').select('estado, error').eq('id', id).maybeSingle()
+  return data ? { estado: data.estado as Estado, error: data.error } : null
 }
 
-/** Guarda la edición y, con `aprobar`, la deja aprobada para su fecha. */
-export async function guardarPublicacion(id: string, e: Edicion, aprobar: boolean): Promise<Respuesta> {
+/**
+ * Guarda la edición y, con `aprobar`, la deja aprobada para su fecha. Si la
+ * publicación quedó «sin confirmar» (Make pudo haberla publicado), volver a
+ * aprobarla exige `asumirDuplicado`: si ya estaba en LinkedIn, saldría dos veces.
+ */
+export async function guardarPublicacion(id: string, e: Edicion, aprobar: boolean, asumirDuplicado = false): Promise<Respuesta> {
   const quien = await admin()
   if (!quien) return NO_ADMIN
   const error = validarEdicion(e, fechaCanaria(new Date()))
   if (error) return { ok: false, texto: error }
-  const estado = await estadoActual(id)
-  if (!estado || !EDITABLES.has(estado)) return { ok: false, texto: 'Esta publicación ya no se puede editar.' }
+  const actual = await estadoActual(id)
+  if (!actual || !EDITABLES.has(actual.estado)) return { ok: false, texto: 'Esta publicación ya no se puede editar.' }
+  if (aprobar && actual.estado === 'error' && esSinConfirmar(actual.error) && !asumirDuplicado) {
+    return { ok: false, texto: 'Puede que ya esté publicada en LinkedIn: compruébalo antes de volver a aprobarla.' }
+  }
 
   const cambios = {
     texto: e.texto.trim(),
@@ -55,10 +62,14 @@ export async function guardarPublicacion(id: string, e: Edicion, aprobar: boolea
   return { ok: true, texto: aprobar ? 'Aprobada: se publicará el día previsto, por la mañana.' : 'Cambios guardados.' }
 }
 
-/** Cambia el estado: descartar, volver a pendiente (descartada o error). */
+/**
+ * Cambia el estado: descartar, o recuperar una descartada. Una en «error» no
+ * vuelve a pendiente por aquí: se aprueba de nuevo (con aviso si quedó sin
+ * confirmar) o se marca como publicada.
+ */
 export async function cambiarEstado(id: string, accion: 'descartar' | 'reabrir'): Promise<Respuesta> {
   if (!(await admin())) return NO_ADMIN
-  const desde = accion === 'descartar' ? ['pendiente', 'aprobada', 'error'] : ['descartada', 'error']
+  const desde = accion === 'descartar' ? ['pendiente', 'aprobada', 'error'] : ['descartada']
   const { data, error } = await createServiceClient().from('linkedin_publicaciones')
     .update(accion === 'descartar' ? { estado: 'descartada' } : { estado: 'pendiente', aprobada_por: null, aprobada_at: null })
     .eq('id', id).in('estado', desde).select('id')
@@ -66,6 +77,23 @@ export async function cambiarEstado(id: string, accion: 'descartar' | 'reabrir')
   if (!data?.length) return { ok: false, texto: 'No se pudo cambiar: el estado ya no es el que se veía.' }
   revalidatePath('/admin/linkedin')
   return { ok: true, texto: accion === 'descartar' ? 'Descartada.' : 'Vuelve a estar pendiente de revisión.' }
+}
+
+/**
+ * Para una publicación que quedó en «error» pero sí está en LinkedIn: la marca
+ * como publicada, con el enlace si se pega (opcional, de linkedin.com).
+ */
+export async function marcarPublicada(id: string, enlace: string): Promise<Respuesta> {
+  if (!(await admin())) return NO_ADMIN
+  const url = enlace.trim()
+  if (url && !esEnlaceLinkedin(url)) return { ok: false, texto: 'El enlace tiene que ser de linkedin.com (https).' }
+  const { data, error } = await createServiceClient().from('linkedin_publicaciones')
+    .update({ estado: 'publicada', publicada_at: new Date().toISOString(), publicacion_url: url || null, error: null })
+    .eq('id', id).eq('estado', 'error').select('id')
+  if (error) return { ok: false, texto: error.message }
+  if (!data?.length) return { ok: false, texto: 'Solo se puede marcar como publicada una publicación en error.' }
+  revalidatePath('/admin/linkedin')
+  return { ok: true, texto: 'Marcada como publicada.' }
 }
 
 /** Prepara el lote de esta semana sin esperar al lunes (no envía correo). */

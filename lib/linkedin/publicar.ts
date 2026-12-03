@@ -16,7 +16,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { MAKE_API } from '@/lib/admin/make'
 import { enviarAviso, htmlFallo } from './correo'
-import { ESCENARIO_LINKEDIN_POR_DEFECTO, IMAGEN_POR_DEFECTO, enlacePublicacion, fechaCanaria, type Publicacion } from './publicaciones'
+import { ESCENARIO_LINKEDIN_POR_DEFECTO, IMAGEN_POR_DEFECTO, PREFIJO_SIN_CONFIRMAR, enlacePublicacion, fechaCanaria, type Publicacion } from './publicaciones'
 
 const TIEMPO_MAX_RUN_MS = 30_000
 /** No se empieza otra publicación pasado este tiempo (la función tiene 60 s): queda para el día siguiente. */
@@ -30,35 +30,58 @@ export function escenarioLinkedin(): number {
 }
 
 export type ResultadoMake =
-  | { ok: true; ejecucion: string; enlace: string | null }
-  | { ok: false; ejecucion: string | null; error: string }
+  | { ok: true; ejecucion: string; enlace: string | null; aviso: string | null }
+  /** sinConfirmar: Make pudo haber publicado igualmente (no se sabe). */
+  | { ok: false; ejecucion: string | null; error: string; sinConfirmar: boolean }
 
 type Opciones = { token?: string; fetcher?: typeof fetch; escenario?: number; esperar?: (ms: number) => Promise<void>; reloj?: () => number }
 
 const dormir = (ms: number) => new Promise<void>(r => setTimeout(r, ms))
 
-/** Estado de una ejecución: 'ok', 'error', o null si aún no ha terminado o no se puede leer. */
-function estadoEjecucion(cuerpo: unknown): { estado: 'ok' | 'error' | null; mensaje: string | null } {
-  const o = (cuerpo && typeof cuerpo === 'object' ? ((cuerpo as Record<string, unknown>).execution ?? cuerpo) : {}) as Record<string, unknown>
-  const status = o.status
-  const display = typeof o.displayStatus === 'string' ? o.displayStatus.toUpperCase() : ''
-  const err = o.error && typeof o.error === 'object' ? (o.error as Record<string, unknown>).message : null
-  const mensaje = typeof err === 'string' ? err : null
-  if (status === 1 || display === 'SUCCESS') return { estado: 'ok', mensaje }
-  if (status === 3 || display === 'ERROR') return { estado: 'error', mensaje }
-  return { estado: null, mensaje }
+export type EstadoEjecucion = 'ok' | 'aviso' | 'error' | null
+
+/**
+ * Estado de una ejecución de Make, venga como venga. La documentación usa dos
+ * formas: «Get scenario execution details» da `status` en texto (RUNNING,
+ * SUCCESS, WARNING, ERROR, PAUSED) y «Run a scenario» lo da como 1, 2 o 3
+ * (éxito, aviso, error), en número o en texto. Los registros añaden
+ * `displayStatus`. RUNNING, PAUSED o nada: null (todavía no se sabe).
+ */
+export function leerEstado(valor: unknown): EstadoEjecucion {
+  const v = typeof valor === 'number' ? String(valor) : typeof valor === 'string' ? valor.trim().toUpperCase() : ''
+  if (v === '1' || v === 'SUCCESS') return 'ok'
+  if (v === '2' || v === 'WARNING') return 'aviso'
+  if (v === '3' || v === 'ERROR') return 'error'
+  return null
 }
 
-/** Lanza el escenario con los datos de la publicación y espera su resultado. Nunca lanza. */
+/** Estado, salidas y mensaje de error de un cuerpo de respuesta de Make. */
+export function leerEjecucion(cuerpo: unknown): { estado: EstadoEjecucion; crudo: unknown; salidas: unknown; mensaje: string | null } {
+  const raiz = cuerpo && typeof cuerpo === 'object' ? cuerpo as Record<string, unknown> : {}
+  const o = (raiz.execution && typeof raiz.execution === 'object' ? raiz.execution : raiz.result && typeof raiz.result === 'object' ? raiz.result : raiz) as Record<string, unknown>
+  const estado = leerEstado(o.status) ?? leerEstado(o.displayStatus)
+  const err = o.error && typeof o.error === 'object' ? (o.error as Record<string, unknown>).message : null
+  return { estado, crudo: o.status ?? o.displayStatus ?? null, salidas: o.outputs ?? null, mensaje: typeof err === 'string' ? err : null }
+}
+
+/**
+ * Lanza el escenario con los datos de la publicación y espera su resultado.
+ * Nunca lanza. Con `responsive: true` Make espera a que termine (hasta 40 s) y
+ * devuelve `executionId` y `status`: es la primera confirmación. Las salidas
+ * (el `urn`) solo vienen en el detalle de la ejecución, que se pide después;
+ * si no hay `status`, ese detalle es también la confirmación.
+ */
 export async function publicarEnMake(
   p: Pick<Publicacion, 'texto' | 'imagen_url' | 'texto_alternativo'>,
   { token = process.env.MAKE_API_TOKEN, fetcher = fetch, escenario = escenarioLinkedin(), esperar = dormir }: Opciones = {},
 ): Promise<ResultadoMake> {
-  if (!token?.trim()) return { ok: false, ejecucion: null, error: 'Falta MAKE_API_TOKEN.' }
+  if (!token?.trim()) return { ok: false, ejecucion: null, error: 'Falta MAKE_API_TOKEN.', sinConfirmar: false }
   const cabeceras = { Authorization: `Token ${token}`, accept: 'application/json', 'Content-Type': 'application/json' }
+  const sinConfirmar = (error: string, ejecucion: string | null): ResultadoMake =>
+    ({ ok: false, ejecucion, error: `${PREFIJO_SIN_CONFIRMAR}${error}`, sinConfirmar: true })
 
   let ejecucion: string | null = null
-  let salidas: unknown = null
+  let delRun: ReturnType<typeof leerEjecucion>
   try {
     const r = await fetcher(`${MAKE_API}/scenarios/${escenario}/run`, {
       method: 'POST',
@@ -74,32 +97,57 @@ export async function publicarEnMake(
     if (!r.ok) {
       const detalle = typeof cuerpo?.message === 'string' ? cuerpo.message : typeof cuerpo?.detail === 'string' ? cuerpo.detail : ''
       const motivo = r.status === 401 || r.status === 403 ? 'Make rechazó la clave (¿le falta el permiso scenarios:run?)' : `Make respondió ${r.status}`
-      return { ok: false, ejecucion: null, error: detalle ? `${motivo}: ${detalle}` : `${motivo}.` }
+      // Con un 4xx Make no llegó a lanzar nada; un 5xx o un time out de Make puede haberlo lanzado.
+      const texto = detalle ? `${motivo}: ${detalle}` : `${motivo}.`
+      if (r.status >= 500) {
+        console.error(`linkedin/make: «ejecutar» respondió HTTP ${r.status}; no se sabe si se publicó.`)
+        return sinConfirmar(`${texto} Comprueba en LinkedIn si se publicó.`, null)
+      }
+      return { ok: false, ejecucion: null, error: texto, sinConfirmar: false }
     }
     const res = (cuerpo?.result ?? cuerpo ?? {}) as Record<string, unknown>
     ejecucion = typeof res.executionId === 'string' ? res.executionId : null
-    salidas = res.outputs ?? null
+    delRun = leerEjecucion(res)
   } catch (e) {
     const tiempo = e instanceof Error && e.name === 'TimeoutError'
-    return { ok: false, ejecucion: null, error: tiempo ? 'Make no respondió a tiempo: comprueba en LinkedIn si se publicó.' : `No se pudo llamar a Make: ${e instanceof Error ? e.message : e}` }
+    console.error(`linkedin/make: «ejecutar» falló (${tiempo ? 'tiempo agotado' : e instanceof Error ? e.message : e}); no se sabe si se publicó.`)
+    return sinConfirmar(tiempo ? 'Make no respondió a tiempo. Comprueba en LinkedIn si se publicó.' : `No se pudo llamar a Make (${e instanceof Error ? e.message : e}). Comprueba en LinkedIn si se publicó.`, null)
   }
-  if (!ejecucion) return { ok: false, ejecucion: null, error: 'Make no devolvió el identificador de la ejecución.' }
+  if (!ejecucion) {
+    console.error('linkedin/make: «ejecutar» respondió sin executionId.')
+    return sinConfirmar('Make no devolvió el identificador de la ejecución. Comprueba en LinkedIn si se publicó.', null)
+  }
+  if (delRun.estado === 'error') {
+    return { ok: false, ejecucion, error: `El escenario de Make falló${delRun.mensaje ? `: ${delRun.mensaje}` : '.'}`, sinConfirmar: false }
+  }
 
-  // Confirmación: el estado de esa ejecución.
-  let ultimo: { estado: 'ok' | 'error' | null; mensaje: string | null } = { estado: null, mensaje: null }
+  // Detalle de la ejecución: confirma (si «ejecutar» no trajo estado) y trae el urn.
+  let detalle = { estado: null as EstadoEjecucion, crudo: null as unknown, salidas: null as unknown, mensaje: null as string | null }
+  let http: number | string = 'sin respuesta'
   for (const ms of ESPERAS_ESTADO_MS) {
     if (ms) await esperar(ms)
     try {
       const r = await fetcher(`${MAKE_API}/scenarios/${escenario}/executions/${encodeURIComponent(ejecucion)}`, {
         headers: cabeceras, signal: AbortSignal.timeout(TIEMPO_MAX_ESTADO_MS), cache: 'no-store',
       })
-      if (r.ok) ultimo = estadoEjecucion(await r.json().catch(() => null))
-    } catch { /* se reintenta */ }
-    if (ultimo.estado) break
+      http = r.status
+      if (r.ok) detalle = leerEjecucion(await r.json().catch(() => null))
+    } catch (e) {
+      http = e instanceof Error ? e.message : String(e)
+    }
+    if (detalle.estado) break
   }
-  if (ultimo.estado === 'ok') return { ok: true, ejecucion, enlace: enlacePublicacion(salidas) }
-  if (ultimo.estado === 'error') return { ok: false, ejecucion, error: `El escenario de Make falló${ultimo.mensaje ? `: ${ultimo.mensaje}` : '.'}` }
-  return { ok: false, ejecucion, error: 'Make no confirmó el resultado: comprueba en LinkedIn si se publicó antes de reintentar.' }
+
+  const estado = delRun.estado ?? detalle.estado
+  const enlace = enlacePublicacion(detalle.salidas) ?? enlacePublicacion(delRun.salidas)
+  if (estado === 'ok' || estado === 'aviso') {
+    if (!enlace) console.error(`linkedin/make: ejecución ${ejecucion} confirmada sin urn (detalle: HTTP ${http}, estado ${JSON.stringify(detalle.crudo)}).`)
+    const aviso = estado === 'aviso' ? `Make terminó con avisos${detalle.mensaje ?? delRun.mensaje ? `: ${detalle.mensaje ?? delRun.mensaje}` : '.'}` : null
+    return { ok: true, ejecucion, enlace, aviso }
+  }
+  if (estado === 'error') return { ok: false, ejecucion, error: `El escenario de Make falló${detalle.mensaje ? `: ${detalle.mensaje}` : '.'}`, sinConfirmar: false }
+  console.error(`linkedin/make: no se pudo confirmar la ejecución ${ejecucion}: «ejecutar» sin estado (${JSON.stringify(delRun.crudo)}), detalle HTTP ${http}, estado ${JSON.stringify(detalle.crudo)}.`)
+  return sinConfirmar('Make no confirmó el resultado. Comprueba en LinkedIn si se publicó antes de volver a aprobarla.', ejecucion)
 }
 
 export type ResumenPublicacion = { publicadas: number; errores: { id: string; titulo: string; error: string }[]; aviso: string | null }
@@ -128,7 +176,8 @@ export async function publicarAprobadas(supabase: SupabaseClient, ahora: Date, o
 
     const r = await publicarEnMake(p, opciones)
     const cambios = r.ok
-      ? { estado: 'publicada', publicada_at: new Date().toISOString(), publicacion_url: r.enlace, make_ejecucion: r.ejecucion, error: null }
+      // Con avisos de Make se da por publicada y el aviso queda en «error» para verlo en el panel.
+      ? { estado: 'publicada', publicada_at: new Date().toISOString(), publicacion_url: r.enlace, make_ejecucion: r.ejecucion, error: r.aviso }
       : { estado: 'error', make_ejecucion: r.ejecucion, error: r.error.slice(0, 500) }
     const { error: e2 } = await supabase.from('linkedin_publicaciones').update(cambios).eq('id', p.id)
     if (e2) console.error('linkedin: no se pudo guardar el resultado:', e2.message)
