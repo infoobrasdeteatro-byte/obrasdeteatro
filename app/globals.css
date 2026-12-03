@@ -1133,6 +1133,12 @@ body {
 .li-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 .li-cuerpo > :only-child { grid-column: 1 / -1; max-width: 552px; }
 .li-editor .ds-textarea { min-height: 260px; font-size: 14px; line-height: 1.5; }
+.li-dudosa { background: #fffbeb; border: 1px solid #f59e0b; color: #78350f; padding: 14px 16px; margin-bottom: 14px; font-size: 13px; line-height: 1.5; }
+.li-dudosa p { margin: 0 0 8px; }
+.li-dudosa-titulo { font-weight: 600; font-size: 14px; }
+.li-dudosa-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.li-dudosa-form .ds-input { flex: 1 1 260px; min-width: 0; }
+.li-dudosa-form .ds-btn-primary { width: auto; padding: 9px 18px; font-size: 13px; }
 .li-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
 .li-acciones .ds-btn-primary, .li-acciones .ds-btn-secondary { width: auto; padding: 9px 18px; font-size: 13px; }
 .li-vista { border: 1px solid var(--border); border-radius: 8px; background: #fff; overflow: hidden; font-family: -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; color: rgba(0,0,0,0.9); }

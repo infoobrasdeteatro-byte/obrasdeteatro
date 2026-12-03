@@ -3,7 +3,7 @@ import {
   IMAGEN_POR_DEFECTO, SITIO,
   borradorCartelera, borradorCiudad, borradorConvocatoria, borradorEspacio, borradorNoticias,
   elegirTipos, enlacePublicacion, extraerOgImage, fechaCanaria, fechaCorta, fechaLarga, fechasPorDefecto,
-  hashtag, loteDe, recortar, validarEdicion, type Tipo,
+  PREFIJO_SIN_CONFIRMAR, esEnlaceLinkedin, esSinConfirmar, hashtag, loteDe, recortar, validarEdicion, type Tipo,
 } from '../publicaciones'
 
 // Lunes 7-12-2026 a las 07:00 UTC (07:00 en Canarias, invierno).
@@ -148,5 +148,19 @@ describe('enlacePublicacion', () => {
   it('sin salidas útiles, null', () => {
     expect(enlacePublicacion(null)).toBeNull()
     expect(enlacePublicacion({ urn: 'algo raro' })).toBeNull()
+  })
+})
+
+describe('publicaciones sin confirmar', () => {
+  it('se reconocen por el prefijo del error', () => {
+    expect(esSinConfirmar(`${PREFIJO_SIN_CONFIRMAR}Make no confirmó el resultado.`)).toBe(true)
+    expect(esSinConfirmar('El escenario de Make falló.')).toBe(false)
+    expect(esSinConfirmar(null)).toBe(false)
+  })
+  it('el enlace que se guarda a mano tiene que ser de linkedin.com', () => {
+    expect(esEnlaceLinkedin('https://www.linkedin.com/feed/update/urn:li:activity:7534266547108954112/')).toBe(true)
+    expect(esEnlaceLinkedin('https://linkedin.com/posts/x')).toBe(true)
+    expect(esEnlaceLinkedin('https://evil-linkedin.com/x')).toBe(false)
+    expect(esEnlaceLinkedin('http://www.linkedin.com/x')).toBe(false)
   })
 })

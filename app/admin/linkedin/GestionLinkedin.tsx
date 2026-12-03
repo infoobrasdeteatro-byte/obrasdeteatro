@@ -3,10 +3,10 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
-  EDITABLES, ETIQUETA_ESTADO, ETIQUETA_TIPO, IMAGEN_POR_DEFECTO, MAX_ALT, MAX_TEXTO, fechaCorta,
+  EDITABLES, ETIQUETA_ESTADO, ETIQUETA_TIPO, IMAGEN_POR_DEFECTO, MAX_ALT, MAX_TEXTO, PREFIJO_SIN_CONFIRMAR, esSinConfirmar, fechaCorta,
   type Edicion, type Publicacion,
 } from '@/lib/linkedin/publicaciones'
-import { cambiarEstado, guardarPublicacion, prepararAhora, publicarAhora } from './acciones'
+import { cambiarEstado, guardarPublicacion, marcarPublicada, prepararAhora, publicarAhora } from './acciones'
 
 type Props = { publicaciones: Publicacion[]; hoy: string; lote: string }
 
@@ -63,6 +63,9 @@ function Tarjeta({ p, hoy, onAviso }: { p: Publicacion; hoy: string; onAviso: (a
   const editable = EDITABLES.has(p.estado) && p.estado !== 'descartada'
   const [e, setE] = useState<Edicion>({ texto: p.texto, imagen_url: p.imagen_url ?? '', texto_alternativo: p.texto_alternativo ?? '', fecha_prevista: p.fecha_prevista })
   const [ocupado, setOcupado] = useState<string | null>(null)
+  const [enlace, setEnlace] = useState('')
+  // Make pudo haberla publicado: volver a aprobarla puede duplicarla.
+  const dudosa = p.estado === 'error' && esSinConfirmar(p.error)
   const cambiado = e.texto !== p.texto || e.imagen_url !== (p.imagen_url ?? '') || e.texto_alternativo !== (p.texto_alternativo ?? '') || e.fecha_prevista !== p.fecha_prevista
 
   const hacer = async (clave: string, accion: () => Promise<{ ok: boolean; texto: string }>) => {
@@ -77,7 +80,13 @@ function Tarjeta({ p, hoy, onAviso }: { p: Publicacion; hoy: string; onAviso: (a
     void hacer('publicar', () => publicarAhora(p.id))
   }
 
+  const aprobar = () => {
+    if (dudosa && !window.confirm('Atención: puede que esta publicación YA esté en LinkedIn. Si la apruebas de nuevo y ya estaba, saldrá duplicada.\n\n¿Has comprobado en la página de LinkedIn que NO está publicada?')) return
+    void hacer('aprobar', () => guardarPublicacion(p.id, e, true, dudosa))
+  }
+
   const pill = p.estado === 'publicada' || p.estado === 'aprobada' ? 'status-pill--published' : 'status-pill--draft'
+  const estiloPill = dudosa ? undefined : p.estado === 'error' ? { background: '#fef2f2', color: '#991b1b' } : undefined
   return (
     <article className="account-card li-tarjeta">
       <header className="li-cabecera">
@@ -86,17 +95,32 @@ function Tarjeta({ p, hoy, onAviso }: { p: Publicacion; hoy: string; onAviso: (a
           <h3 className="li-titulo">{p.titulo}</h3>
         </div>
         <div className="li-meta">
-          <span className={`status-pill ${pill}`} style={p.estado === 'error' ? { background: '#fef2f2', color: '#991b1b' } : undefined}>{ETIQUETA_ESTADO[p.estado]}</span>
+          <span className={`status-pill ${pill}`} style={estiloPill}>{dudosa ? 'Sin confirmar' : ETIQUETA_ESTADO[p.estado]}</span>
           <span>{p.estado === 'publicada' && p.publicada_at ? `Publicada el ${fechaCorta(p.publicada_at.slice(0, 10))}` : `Prevista: ${fechaCorta(p.fecha_prevista)}`}</span>
         </div>
       </header>
 
-      {p.estado === 'error' && p.error && <div className="ds-alert-error" style={{ marginBottom: '14px' }}>{p.error}</div>}
+      {p.estado === 'error' && p.error && !dudosa && <div className="ds-alert-error" style={{ marginBottom: '14px' }}>{p.error}</div>}
+      {dudosa && (
+        <div className="li-dudosa" role="alert">
+          <p className="li-dudosa-titulo">Puede que ya esté publicada en LinkedIn</p>
+          <p>{p.error!.slice(PREFIJO_SIN_CONFIRMAR.length)}</p>
+          <p>Mira la página de ObrasDeTeatro en LinkedIn. <strong>Si ya está</strong>, márcala como publicada (pega el enlace si lo tienes). <strong>Si no está</strong>, puedes aprobarla de nuevo; si la apruebas y ya estaba, saldrá duplicada.</p>
+          <div className="li-dudosa-form">
+            <input className="ds-input" type="url" inputMode="url" aria-label="Enlace de la publicación en LinkedIn (opcional)"
+              placeholder="https://www.linkedin.com/feed/update/… (opcional)" value={enlace} onChange={x => setEnlace(x.target.value)} />
+            <button type="button" className="ds-btn-primary" disabled={!!ocupado} onClick={() => hacer('marcar', () => marcarPublicada(p.id, enlace))}>
+              {ocupado === 'marcar' ? 'Guardando…' : 'Ya está publicada'}
+            </button>
+          </div>
+        </div>
+      )}
       {p.estado === 'publicada' && (
         <p style={{ fontSize: '13px', marginBottom: '14px' }}>
           {p.publicacion_url
             ? <a href={p.publicacion_url} target="_blank" rel="noopener noreferrer" className="table-link">Ver la publicación en LinkedIn →</a>
             : <span style={{ color: 'var(--muted)' }}>Publicada (Make no devolvió el enlace).</span>}
+          {p.error && <span style={{ display: 'block', color: '#92400e', marginTop: '4px' }}>{p.error}</span>}
         </p>
       )}
 
@@ -127,8 +151,8 @@ function Tarjeta({ p, hoy, onAviso }: { p: Publicacion; hoy: string; onAviso: (a
 
       <div className="li-acciones">
         {editable && p.estado !== 'aprobada' && (
-          <button type="button" className="ds-btn-primary" disabled={!!ocupado} onClick={() => hacer('aprobar', () => guardarPublicacion(p.id, e, true))}>
-            {ocupado === 'aprobar' ? 'Aprobando…' : p.estado === 'error' ? 'Aprobar de nuevo' : 'Aprobar'}
+          <button type="button" className={dudosa ? 'ds-btn-secondary' : 'ds-btn-primary'} disabled={!!ocupado} onClick={aprobar}>
+            {ocupado === 'aprobar' ? 'Aprobando…' : dudosa ? 'Aprobar de nuevo (riesgo de duplicado)' : p.estado === 'error' ? 'Aprobar de nuevo' : 'Aprobar'}
           </button>
         )}
         {editable && (

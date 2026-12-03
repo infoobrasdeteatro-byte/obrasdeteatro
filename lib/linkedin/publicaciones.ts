@@ -370,6 +370,20 @@ export function validarEdicion(e: Edicion, hoy: string): string | null {
   return null
 }
 
+/**
+ * Prefijo del error cuando no se sabe si Make publicó (sin respuesta, sin
+ * confirmación). Volver a aprobar esa publicación puede duplicarla.
+ */
+export const PREFIJO_SIN_CONFIRMAR = 'Sin confirmar: '
+
+export const esSinConfirmar = (error: string | null | undefined) => !!error?.startsWith(PREFIJO_SIN_CONFIRMAR)
+
+/** Enlace a una publicación de LinkedIn que se puede guardar a mano. */
+export function esEnlaceLinkedin(v: string): boolean {
+  if (!esUrlHttps(v)) return false
+  try { return /(^|\.)linkedin\.com$/.test(new URL(v).hostname) } catch { return false }
+}
+
 /** Estados desde los que administración puede editar, aprobar o descartar. */
 export const EDITABLES: ReadonlySet<Estado> = new Set(['pendiente', 'aprobada', 'descartada', 'error'])
 

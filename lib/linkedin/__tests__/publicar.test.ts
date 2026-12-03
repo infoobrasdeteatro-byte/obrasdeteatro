@@ -1,6 +1,7 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { publicarAprobadas, publicarEnMake } from '../publicar'
+import { leerEstado, publicarAprobadas, publicarEnMake } from '../publicar'
+import { PREFIJO_SIN_CONFIRMAR } from '../publicaciones'
 
 const MAKE = 'https://eu1.make.com/api/v2'
 const sinEsperas = { esperar: async () => {} }
@@ -20,51 +21,104 @@ function fetchFalso(respuestas: Record<string, () => Response>) {
 }
 const json = (cuerpo: unknown, status = 200) => () => new Response(JSON.stringify(cuerpo), { status, headers: { 'content-type': 'application/json' } })
 
+// Respuestas tal como las documenta Make (developers.make.com):
+// · «Run a scenario» con responsive: true → { executionId, status } (status 1/2/3).
+// · «Get scenario execution details» → { status: 'RUNNING' | 'SUCCESS' | 'WARNING' | 'ERROR' | 'PAUSED', outputs, error }.
+const URN = 'urn:li:activity:7534266547108954112'
+const ENLACE = `https://www.linkedin.com/feed/update/${URN}/`
+
+describe('leerEstado', () => {
+  it.each([
+    [1, 'ok'], ['1', 'ok'], ['SUCCESS', 'ok'], ['success', 'ok'],
+    [2, 'aviso'], ['WARNING', 'aviso'],
+    [3, 'error'], ['ERROR', 'error'],
+    ['RUNNING', null], ['PAUSED', null], [undefined, null], [null, null],
+  ])('%s → %s', (valor, esperado) => expect(leerEstado(valor)).toBe(esperado))
+})
+
 describe('publicarEnMake', () => {
-  it('lanza el escenario con los datos, confirma la ejecución y devuelve el enlace', async () => {
+  let errores: ReturnType<typeof vi.spyOn>
+  beforeEach(() => { errores = vi.spyOn(console, 'error').mockImplementation(() => {}) })
+  afterEach(() => errores.mockRestore())
+
+  it('el caso de Teatros del Canal: «ejecutar» sin status y detalle con SUCCESS en texto → publicada con su urn', async () => {
     const { f, llamadas } = fetchFalso({
-      '/scenarios/8098311/run': json({ executionId: 'e1', outputs: { urn: 'urn:li:share:123' } }),
-      '/scenarios/8098311/executions/e1': json({ status: 1, displayStatus: 'SUCCESS' }),
+      '/scenarios/8098311/run': json({ executionId: 'c6775f19' }),
+      '/scenarios/8098311/executions/c6775f19': json({ status: 'SUCCESS', outputs: { urn: URN } }),
     })
     const r = await publicarEnMake(P, { token: 't', fetcher: f, ...sinEsperas })
-    expect(r).toEqual({ ok: true, ejecucion: 'e1', enlace: 'https://www.linkedin.com/feed/update/urn:li:share:123/' })
+    expect(r).toEqual({ ok: true, ejecucion: 'c6775f19', enlace: ENLACE, aviso: null })
     expect(llamadas[0].url).toBe(`${MAKE}/scenarios/8098311/run`)
     expect(JSON.parse(String(llamadas[0].init?.body))).toEqual({ responsive: true, data: { texto: 'Hola LinkedIn', imagen_url: P.imagen_url, texto_alternativo: 'Alt' } })
     expect((llamadas[0].init?.headers as Record<string, string>).Authorization).toBe('Token t')
   })
 
+  it.each([[1], ['1']])('«ejecutar» con status %j confirma; el urn sale del detalle', async status => {
+    const { f } = fetchFalso({ '/run': json({ executionId: 'e1', status }), '/executions/e1': json({ status: 'SUCCESS', outputs: { urn: URN } }) })
+    expect(await publicarEnMake(P, { token: 't', fetcher: f, ...sinEsperas })).toEqual({ ok: true, ejecucion: 'e1', enlace: ENLACE, aviso: null })
+  })
+
+  it('confirmada por «ejecutar» aunque el detalle falle: publicada sin enlace, y queda en el log', async () => {
+    const { f } = fetchFalso({ '/run': json({ executionId: 'e1', status: 1 }), '/executions/e1': json({ message: 'Not found' }, 404) })
+    expect(await publicarEnMake(P, { token: 't', fetcher: f, ...sinEsperas })).toEqual({ ok: true, ejecucion: 'e1', enlace: null, aviso: null })
+    expect(String(errores.mock.calls[0][0])).toMatch(/sin urn.*HTTP 404/)
+  })
+
+  it('RUNNING y luego SUCCESS: vuelve a preguntar hasta saberlo', async () => {
+    let n = 0
+    const { f } = fetchFalso({
+      '/run': json({ executionId: 'e2' }),
+      '/executions/e2': () => json(++n < 2 ? { status: 'RUNNING' } : { status: 'SUCCESS', outputs: { urn: URN } })(),
+    })
+    expect(await publicarEnMake(P, { token: 't', fetcher: f, ...sinEsperas })).toMatchObject({ ok: true, enlace: ENLACE })
+    expect(n).toBe(2)
+  })
+
+  it('WARNING: publicada, con el aviso', async () => {
+    const { f } = fetchFalso({ '/run': json({ executionId: 'e3', status: 2 }), '/executions/e3': json({ status: 'WARNING', outputs: { urn: URN }, error: { name: 'Warn', message: 'Imagen recortada' } }) })
+    expect(await publicarEnMake(P, { token: 't', fetcher: f, ...sinEsperas })).toEqual({ ok: true, ejecucion: 'e3', enlace: ENLACE, aviso: 'Make terminó con avisos: Imagen recortada' })
+  })
+
+  it('ERROR en el detalle: error con el mensaje de Make; no es «sin confirmar»', async () => {
+    const { f } = fetchFalso({ '/run': json({ executionId: 'e4' }), '/executions/e4': json({ status: 'ERROR', error: { name: 'DataError', message: 'Invalid access token' } }) })
+    expect(await publicarEnMake(P, { token: 't', fetcher: f, ...sinEsperas }))
+      .toEqual({ ok: false, ejecucion: 'e4', error: 'El escenario de Make falló: Invalid access token', sinConfirmar: false })
+  })
+
+  it('«ejecutar» con status 3: error sin preguntar más', async () => {
+    const { f, llamadas } = fetchFalso({ '/run': json({ executionId: 'e5', status: 3 }) })
+    expect(await publicarEnMake(P, { token: 't', fetcher: f, ...sinEsperas })).toMatchObject({ ok: false, sinConfirmar: false })
+    expect(llamadas).toHaveLength(1)
+  })
+
+  it('si sigue RUNNING o PAUSED: «sin confirmar», con el estado y el HTTP en el log', async () => {
+    const { f } = fetchFalso({ '/run': json({ executionId: 'e6' }), '/executions/e6': json({ status: 'PAUSED' }) })
+    const r = await publicarEnMake(P, { token: 't', fetcher: f, ...sinEsperas })
+    expect(r).toMatchObject({ ok: false, ejecucion: 'e6', sinConfirmar: true })
+    if (!r.ok) expect(r.error.startsWith(PREFIJO_SIN_CONFIRMAR)).toBe(true)
+    expect(String(errores.mock.calls[0][0])).toMatch(/e6.*HTTP 200.*"PAUSED"/)
+  })
+
   it('sin clave no llama a nada', async () => {
     const { f, llamadas } = fetchFalso({})
-    expect(await publicarEnMake(P, { token: '', fetcher: f })).toMatchObject({ ok: false, error: 'Falta MAKE_API_TOKEN.' })
+    expect(await publicarEnMake(P, { token: '', fetcher: f })).toMatchObject({ ok: false, error: 'Falta MAKE_API_TOKEN.', sinConfirmar: false })
     expect(llamadas).toHaveLength(0)
   })
 
-  it('403: explica que a la clave le falta el permiso', async () => {
+  it('403: no se lanzó nada y se explica el permiso', async () => {
     const { f } = fetchFalso({ '/run': json({ message: 'Forbidden' }, 403) })
     const r = await publicarEnMake(P, { token: 't', fetcher: f })
-    expect(r.ok).toBe(false)
+    expect(r).toMatchObject({ ok: false, sinConfirmar: false })
     if (!r.ok) expect(r.error).toMatch(/scenarios:run/)
   })
 
-  it('si la ejecución falla en Make, error con su mensaje', async () => {
-    const { f } = fetchFalso({
-      '/run': json({ executionId: 'e2' }),
-      '/executions/e2': json({ status: 3, displayStatus: 'ERROR', error: { message: 'Invalid access token' } }),
-    })
-    const r = await publicarEnMake(P, { token: 't', fetcher: f, ...sinEsperas })
-    expect(r).toEqual({ ok: false, ejecucion: 'e2', error: 'El escenario de Make falló: Invalid access token' })
-  })
-
-  it('si no se puede confirmar, error que pide comprobar LinkedIn antes de reintentar', async () => {
-    const { f } = fetchFalso({ '/run': json({ executionId: 'e3' }), '/executions/e3': json({ displayStatus: 'RUNNING' }) })
-    const r = await publicarEnMake(P, { token: 't', fetcher: f, ...sinEsperas })
-    expect(r.ok).toBe(false)
-    if (!r.ok) expect(r.error).toMatch(/comprueba en LinkedIn/)
-  })
-
-  it('confirmada sin salidas: publicada sin enlace', async () => {
-    const { f } = fetchFalso({ '/run': json({ executionId: 'e4' }), '/executions/e4': json({ status: 1 }) })
-    expect(await publicarEnMake(P, { token: 't', fetcher: f, ...sinEsperas })).toEqual({ ok: true, ejecucion: 'e4', enlace: null })
+  it('5xx o tiempo agotado al ejecutar: «sin confirmar» (Make pudo haberlo lanzado)', async () => {
+    const { f } = fetchFalso({ '/run': json({}, 502) })
+    expect(await publicarEnMake(P, { token: 't', fetcher: f })).toMatchObject({ ok: false, sinConfirmar: true })
+    const lento = (async () => { throw Object.assign(new Error('timeout'), { name: 'TimeoutError' }) }) as unknown as typeof fetch
+    const r = await publicarEnMake(P, { token: 't', fetcher: lento })
+    expect(r).toMatchObject({ ok: false, sinConfirmar: true })
+    if (!r.ok) expect(r.error).toMatch(/^Sin confirmar: Make no respondió a tiempo/)
   })
 })
 
@@ -108,7 +162,7 @@ describe('publicarAprobadas', () => {
 
   it('publica solo lo aprobado con fecha llegada y guarda el resultado', async () => {
     const filas = [fila({}), fila({ id: 'p2', fecha_prevista: '2026-12-10' }), fila({ id: 'p3', estado: 'pendiente' })]
-    const { f } = fetchFalso({ '/run': json({ executionId: 'e1', outputs: { urn: 'urn:li:share:9' } }), '/executions/e1': json({ status: 1 }) })
+    const { f } = fetchFalso({ '/run': json({ executionId: 'e1', status: 1 }), '/executions/e1': json({ status: 'SUCCESS', outputs: { urn: 'urn:li:share:9' } }) })
     const r = await publicarAprobadas(baseFalsa(filas), MARTES, { token: 't', fetcher: f, ...sinEsperas })
     expect(r).toEqual({ publicadas: 1, errores: [], aviso: null })
     expect(filas[0]).toMatchObject({ estado: 'publicada', intentos: 1, make_ejecucion: 'e1', publicacion_url: 'https://www.linkedin.com/feed/update/urn:li:share:9/' })
@@ -118,11 +172,11 @@ describe('publicarAprobadas', () => {
 
   it('si falla: estado error y aviso por correo a hola@', async () => {
     const filas = [fila({})]
-    const { f, llamadas } = fetchFalso({ '/run': json({}, 500), 'api.resend.com': json({ id: 'm1' }) })
+    const { f, llamadas } = fetchFalso({ '/run': json({ executionId: 'e7', status: 3 }), '/executions/e7': json({ status: 'ERROR' }), 'api.resend.com': json({ id: 'm1' }) })
     const r = await publicarAprobadas(baseFalsa(filas), MARTES, { token: 't', fetcher: f, ...sinEsperas })
     expect(r.publicadas).toBe(0)
     expect(r.errores).toHaveLength(1)
-    expect(filas[0]).toMatchObject({ estado: 'error', error: 'Make respondió 500.' })
+    expect(filas[0]).toMatchObject({ estado: 'error', error: 'El escenario de Make falló.', make_ejecucion: 'e7' })
     const correo = llamadas.find(l => l.url.includes('resend'))
     expect(JSON.parse(String(correo?.init?.body))).toMatchObject({ to: 'hola@obrasdeteatro.com', subject: 'LinkedIn: no se pudo publicar' })
   })
@@ -136,9 +190,25 @@ describe('publicarAprobadas', () => {
 
   it('«Publicar ahora»: solo esa, aunque su fecha no haya llegado', async () => {
     const filas = [fila({ id: 'p9', fecha_prevista: '2026-12-31' }), fila({})]
-    const { f } = fetchFalso({ '/run': json({ executionId: 'e9' }), '/executions/e9': json({ status: 1 }) })
+    const { f } = fetchFalso({ '/run': json({ executionId: 'e9', status: 1 }), '/executions/e9': json({ status: 'SUCCESS', outputs: { urn: URN } }) })
     const r = await publicarAprobadas(baseFalsa(filas), MARTES, { token: 't', fetcher: f, soloId: 'p9', ...sinEsperas })
     expect(r.publicadas).toBe(1)
     expect(filas.map(x => x.estado)).toEqual(['publicada', 'aprobada'])
+  })
+
+  it('sin confirmar: queda en error con el prefijo, para que el panel avise del riesgo de duplicado', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const filas = [fila({})]
+    const { f } = fetchFalso({ '/run': json({ executionId: 'e8' }), '/executions/e8': json({ status: 'RUNNING' }), 'api.resend.com': json({ id: 'm2' }) })
+    await publicarAprobadas(baseFalsa(filas), MARTES, { token: 't', fetcher: f, ...sinEsperas })
+    expect(filas[0].estado).toBe('error')
+    expect(String(filas[0].error).startsWith(PREFIJO_SIN_CONFIRMAR)).toBe(true)
+  })
+
+  it('con avisos de Make: publicada y el aviso guardado', async () => {
+    const filas = [fila({})]
+    const { f } = fetchFalso({ '/run': json({ executionId: 'e10', status: 2 }), '/executions/e10': json({ status: 'WARNING', outputs: { urn: URN } }) })
+    await publicarAprobadas(baseFalsa(filas), MARTES, { token: 't', fetcher: f, ...sinEsperas })
+    expect(filas[0]).toMatchObject({ estado: 'publicada', publicacion_url: ENLACE, error: 'Make terminó con avisos.' })
   })
 })
