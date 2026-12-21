@@ -316,3 +316,47 @@ describe('tipo casting y registro de descartes', () => {
     expect((await POST(peticion({ lote: 'L1', convocatorias: [] }))).status).toBe(400)
   })
 })
+
+describe('plazo por confirmar (lotes que no son BDNS-)', () => {
+  const sinFecha = (extra: Fila = {}) => {
+    const c = convocatoria(extra)
+    delete c.fecha_limite
+    return c
+  }
+
+  it('lote LATAM sin fecha_limite: se crea en pendiente_revision con deadline null', async () => {
+    const res = await POST(peticion({ lote: 'GALERTAS-LATAM-2026-12-22', convocatorias: [sinFecha()] }))
+    expect(res.status).toBe(200)
+    expect((await res.json()).resultados[0]).toMatchObject({ resultado: 'creada', estado: 'pendiente_revision' })
+    expect(estado.inserts[0]).toMatchObject({ estado: 'pendiente_revision', origen: 'redaccion', deadline: null })
+  })
+
+  it.each([['null', null], ['cadena vacía', ''], ['solo espacios', '   ']])('fecha_limite %s: igual que ausente', async (_n, valor) => {
+    const res = await POST(peticion({ lote: 'GALERTAS-2026-12-22', convocatorias: [convocatoria({ fecha_limite: valor })] }))
+    expect((await res.json()).resultados[0]).toMatchObject({ resultado: 'creada', estado: 'pendiente_revision' })
+    expect(estado.inserts[0].deadline).toBeNull()
+  })
+
+  it('una fecha enviada pero mal formada sigue siendo inválida (no se convierte en «sin fecha»)', async () => {
+    const res = await POST(peticion({ lote: 'GALERTAS-2026-12-22', convocatorias: [convocatoria({ fecha_limite: '31/12/2099' })] }))
+    expect((await res.json()).resultados[0].resultado).toBe('invalida')
+    expect(estado.inserts).toHaveLength(0)
+  })
+
+  it('lote BDNS- sin fecha: inválida, como hasta ahora', async () => {
+    for (const valor of [undefined, null, '']) {
+      const c = convocatoria({ pais_code: 'ES', url_bases: `https://dogv.gva.es/${String(valor)}`, fecha_limite: valor })
+      if (valor === undefined) delete c.fecha_limite
+      const res = await POST(peticion({ lote: 'BDNS-2026-12-22', convocatorias: [c] }))
+      expect((await res.json()).resultados[0]).toMatchObject({ resultado: 'invalida', motivo: expect.stringContaining('fecha_limite') })
+    }
+    expect(estado.inserts).toHaveLength(0)
+  })
+
+  it('una sin fecha no impide que el resto del lote entre con la suya', async () => {
+    const res = await POST(peticion({ lote: 'L1', convocatorias: [sinFecha(), convocatoria({ url_bases: 'https://b.org/bases' })] }))
+    const r = (await res.json()).resultados
+    expect(r.map((x: { resultado: string }) => x.resultado)).toEqual(['creada', 'creada'])
+    expect(estado.inserts[1].deadline).toBe('2099-12-31T23:59:59+01:00')
+  })
+})

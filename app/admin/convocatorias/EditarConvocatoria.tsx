@@ -34,7 +34,7 @@ export default function EditarConvocatoria({
 
   const guardar = async () => {
     setError('')
-    const problema = validarEdicion(c)
+    const problema = validarEdicion(c, new Date(), inicial.fecha_limite === '')
     if (problema) {
       setError(problema)
       return
@@ -93,6 +93,7 @@ export default function EditarConvocatoria({
           <label className="ds-label" htmlFor={`editar-fecha-${id}`}>Fecha límite</label>
           <input id={`editar-fecha-${id}`} className="ds-input" type="date"
             value={c.fecha_limite} onChange={e => set('fecha_limite', e.target.value)} />
+          {inicial.fecha_limite === '' && <p className="ds-form-hint">Plazo por confirmar: puedes dejarla vacía, pero no se podrá aprobar sin fecha.</p>}
         </div>
         <div className="ds-form-group">
           <label className="ds-label" htmlFor={`editar-pais-${id}`}>País</label>

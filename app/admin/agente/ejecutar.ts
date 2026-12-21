@@ -17,7 +17,7 @@ import { COLUMNAS_ADMIN, filaDeFormulario as filaEspacio, redesParaFormulario, v
 import { filaPrograma, PROGRAMA_VACIO, validarPrograma, type CamposPrograma } from '@/lib/mediateca/programa-form'
 import { MAX_RESUMEN } from '@/lib/noticias/importacion'
 import { cambiosDeEdicion as cambiosNoticia, validarEdicion as validarNoticia } from '../noticias/edicion'
-import { cambiosDeEdicion as cambiosCall, fechaEnMadrid, validarEdicion as validarCall } from '../convocatorias/edicion'
+import { cambiosDeEdicion as cambiosCall, fechaEnMadrid, plazoPorConfirmar, validarEdicion as validarCall } from '../convocatorias/edicion'
 import * as correo from '../correo/acciones'
 import * as embajadores from '../embajadores/acciones'
 import * as elenco from '../elenco/acciones'
@@ -252,13 +252,19 @@ const EJECUTORES: Record<TipoAccion, (c: Contexto, p: P) => Promise<string>> = {
     return 'Casting rechazado y reporte cerrado.'
   },
 
-  async aprobar_convocatoria(c, p) { await convocatoria(c, p.id, { estado: 'publicado' }); return 'Convocatoria publicada.' },
+  async aprobar_convocatoria(c, p) {
+    const a = await leer<{ origen: string; deadline: string | null }>(c, 'calls', 'origen, deadline', p.id)
+    if (plazoPorConfirmar(a.origen, a.deadline)) falla('Esta convocatoria tiene el plazo por confirmar: ponle fecha límite antes de aprobarla.')
+    await convocatoria(c, p.id, { estado: 'publicado' })
+    return 'Convocatoria publicada.'
+  },
   async rechazar_convocatoria(c, p) { await convocatoria(c, p.id, { estado: 'rechazado', motivo_rechazo: p.motivo_rechazo }); return 'Convocatoria rechazada.' },
   async editar_convocatoria(c, p) {
     const a = await leer<Record<string, string | null>>(c, 'calls', 'title, description, category, pais_code, ciudad, deadline', p.id)
+    const sinFechaAntes = !a.deadline
     const campos = mezclar({ title: '', description: '', category: '', pais_code: '', ciudad: '', fecha_limite: '' },
       { ...a, fecha_limite: fechaEnMadrid(a.deadline) }, p)
-    const problema = validarCall(campos)
+    const problema = validarCall(campos, new Date(), sinFechaAntes)
     if (problema) falla(problema)
     await convocatoria(c, p.id, cambiosCall(campos))
     return 'Convocatoria editada.'

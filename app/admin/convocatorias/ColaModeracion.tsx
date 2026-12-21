@@ -8,7 +8,7 @@ import { fecha, fechaHora } from '@/components/shared/formato'
 import { etiquetaCategoria } from '@/components/convocatorias/vocabulario'
 import { nombrePais } from '@/lib/noticias/presentacion'
 import EditarConvocatoria from './EditarConvocatoria'
-import { fechaEnMadrid } from './edicion'
+import { cambioDePlazo, fechaEnMadrid, plazoPorConfirmar, validarPlazo } from './edicion'
 
 export type ConvocatoriaPendiente = {
   id: string
@@ -64,6 +64,7 @@ export default function ColaModeracion({ pendientes }: { pendientes: Convocatori
   const [errores, setErrores] = useState<Record<string, string>>({})
   const [resueltas, setResueltas] = useState<Record<string, string>>({})
   const [editando, setEditando] = useState<string | null>(null)
+  const [plazos, setPlazos] = useState<Record<string, string>>({})
 
   /**
    * Aprueba o rechaza escribiendo con la sesión del moderador (cliente de
@@ -119,6 +120,26 @@ export default function ColaModeracion({ pendientes }: { pendientes: Convocatori
     router.refresh()
   }
 
+  /** Pone la fecha límite de una «plazo por confirmar»; no cambia el estado. */
+  const fijarPlazo = async (id: string) => {
+    const fecha = plazos[id] ?? ''
+    const problema = validarPlazo(fecha)
+    if (problema) { setErrores(p => ({ ...p, [id]: problema })); return }
+    setOcupada(id)
+    setErrores(p => { const s = { ...p }; delete s[id]; return s })
+    const { data, error } = await createClient()
+      .from('calls')
+      .update(cambioDePlazo(fecha))
+      .eq('id', id)
+      .eq('estado', 'pendiente_revision')
+      .select('id')
+      .maybeSingle()
+    setOcupada(null)
+    if (error) { setErrores(p => ({ ...p, [id]: traducir(error.message) })); return }
+    if (!data) { setErrores(p => ({ ...p, [id]: 'No se guardó: esta convocatoria ya no está en revisión.' })); return }
+    router.refresh()
+  }
+
   if (pendientes.length === 0) {
     return (
       <div className="obras-empty">
@@ -138,6 +159,7 @@ export default function ColaModeracion({ pendientes }: { pendientes: Convocatori
         const resuelta = resueltas[c.id]
         const deRedaccion = c.origen === 'redaccion'
         const bases = hrefSeguro(c.urlBases)
+        const sinPlazo = plazoPorConfirmar(c.origen, c.deadline)
 
         return (
           <article key={c.id} className="account-card">
@@ -147,6 +169,11 @@ export default function ColaModeracion({ pendientes }: { pendientes: Convocatori
                 {deRedaccion && (
                   <span className="status-pill status-pill--draft" style={{ marginBottom: '8px', display: 'inline-block' }}>
                     Redacción · automática
+                  </span>
+                )}
+                {sinPlazo && (
+                  <span className="status-pill" style={{ marginBottom: '8px', marginLeft: '6px', display: 'inline-block', background: 'var(--red-light)', color: 'var(--red-h)' }}>
+                    Plazo por confirmar
                   </span>
                 )}
                 <h2 style={{ fontFamily: 'var(--serif)', fontSize: '18px', color: 'var(--black)', letterSpacing: '-0.3px', lineHeight: 1.25 }}>
@@ -195,7 +222,7 @@ export default function ColaModeracion({ pendientes }: { pendientes: Convocatori
               <div>
                 <dt className="obras-stat-label">Fecha límite</dt>
                 <dd style={{ fontSize: '13px', color: 'var(--text)' }}>
-                  {c.deadline ? fecha(c.deadline) : 'Sin fecha límite'}
+                  {c.deadline ? fecha(c.deadline) : sinPlazo ? 'Plazo por confirmar' : 'Sin fecha límite'}
                 </dd>
               </div>
               {deRedaccion && (
@@ -250,6 +277,23 @@ export default function ColaModeracion({ pendientes }: { pendientes: Convocatori
               </div>
             )}
 
+            {sinPlazo && (
+              <div className="ds-status-banner ds-status-banner--draft" style={{ marginTop: '14px', alignItems: 'flex-end', gap: '12px', flexWrap: 'wrap' }}>
+                <div>
+                  <div className="ds-status-title">Plazo por confirmar</div>
+                  <div className="ds-status-hint">El artículo no indica la fecha límite. Consulta las bases y ponla aquí: hasta entonces no se puede aprobar.</div>
+                </div>
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                  <input type="date" className="ds-input" aria-label="Fecha límite" style={{ width: 'auto' }}
+                    value={plazos[c.id] ?? ''} onChange={e => setPlazos(p => ({ ...p, [c.id]: e.target.value }))} />
+                  <button type="button" className="ds-btn-secondary" style={{ padding: '9px 18px', fontSize: '13px' }}
+                    disabled={enCurso || !(plazos[c.id] ?? '')} onClick={() => fijarPlazo(c.id)}>
+                    Guardar fecha
+                  </button>
+                </div>
+              </div>
+            )}
+
             {errores[c.id] && <div className="ds-alert-error" style={{ marginTop: '12px' }}>{errores[c.id]}</div>}
             {resuelta && <div className="ds-alert-success" style={{ marginTop: '12px' }}>{resuelta}</div>}
 
@@ -289,7 +333,8 @@ export default function ColaModeracion({ pendientes }: { pendientes: Convocatori
               </div>
             ) : (
               <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '16px', paddingTop: '16px', borderTop: '1px solid var(--border)' }}>
-                <button type="button" className="ds-btn-primary" disabled={enCurso || Boolean(resuelta)}
+                <button type="button" className="ds-btn-primary" disabled={enCurso || Boolean(resuelta) || sinPlazo}
+                  title={sinPlazo ? 'Pon primero la fecha límite' : undefined}
                   style={{ width: 'auto', padding: '9px 18px', fontSize: '13px' }}
                   onClick={() => resolver(c.id, 'publicado')}>
                   {enCurso ? '…' : 'Aprobar y publicar'}
@@ -326,6 +371,7 @@ function traducir(mensaje: string): string {
   if (mensaje.includes('convocatorias publicadas por mes natural')) {
     return `No se puede aprobar: ${mensaje}`
   }
+  if (mensaje.includes('sin fecha límite')) return 'No se puede aprobar sin fecha límite: ponla primero.'
   if (mensaje.includes('requiere plan Destacado o Empresa')) return mensaje
   if (mensaje.includes('row-level security')) {
     return 'Tu cuenta no tiene permiso de moderación sobre esta convocatoria.'

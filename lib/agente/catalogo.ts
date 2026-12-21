@@ -184,7 +184,7 @@ export const ACCIONES = {
   // ── Convocatorias ─────────────────────────────────────────────────────────
   aprobar_convocatoria: { seccion: 'Convocatorias', titulo: 'Aprobar una convocatoria', campos: { id }, objetivo: obj('calls', COL_CALL) },
   rechazar_convocatoria: { seccion: 'Convocatorias', titulo: 'Rechazar una convocatoria', campos: { id, motivo_rechazo: req(texto(1000)) }, objetivo: obj('calls', COL_CALL) },
-  editar_convocatoria: { seccion: 'Convocatorias', titulo: 'Editar una convocatoria en revisión', campos: { id, ...CAMPOS_CONVOCATORIA }, objetivo: obj('calls', COL_CALL) },
+  editar_convocatoria: { seccion: 'Convocatorias', titulo: 'Editar una convocatoria en revisión (también fijar la fecha límite de las «plazo por confirmar»)', campos: { id, ...CAMPOS_CONVOCATORIA }, objetivo: obj('calls', COL_CALL) },
 
   // ── Cartelera ─────────────────────────────────────────────────────────────
   moderar_espectaculo: {
