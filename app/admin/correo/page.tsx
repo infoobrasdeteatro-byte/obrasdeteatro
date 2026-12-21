@@ -52,6 +52,7 @@ export default async function CorreoEntrantePage({ searchParams }: Props) {
           </span>
         </div>
         <div className="admin-header-actions">
+          <Link href="/admin/correo/enviados" className="table-link">Enviados</Link>
           <Link href="/admin" className="table-link">← Master Control</Link>
           <span className="status-pill status-pill--draft" style={{ fontFamily: 'var(--mono)', fontSize: '10px', letterSpacing: '0.04em' }}>ADMINISTRACIÓN</span>
         </div>

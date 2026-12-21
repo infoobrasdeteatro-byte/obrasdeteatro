@@ -1,0 +1,64 @@
+/**
+ * Escritura directa, sin aprobación, porque no tiene efecto fuera: el registro
+ * de captación y las tareas asignadas al propio agente.
+ */
+
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { actualizarTareaAgente } from '@/lib/tareas/agente'
+import { entero, id, req, texto, uno, type Campos } from './campos'
+
+export const PROGRAMAS = ['embajador', 'fundador', 'escuela', 'asociacion', 'suscriptor', 'otro'] as const
+/** «aprobado» solo lo pone la aprobación de una propuesta. */
+export const ESTADOS_CANDIDATO_AGENTE = ['propuesto', 'preinvitacion_enviada', 'respondio', 'invitacion_enviada', 'aceptado', 'descartado'] as const
+
+const CANDIDATO: Campos = {
+  nombre: texto(160), programa: uno(PROGRAMAS), canal: texto(60), contacto: texto(320), fuente_url: texto(1000),
+  frase_reconocimiento: texto(1000), estado: uno(ESTADOS_CANDIDATO_AGENTE), colegas_traidos: entero(0, 100000),
+  proximo_recordatorio: texto(10, { desc: 'AAAA-MM-DD; vacío para quitarlo.' }), notas: texto(4000),
+}
+
+export type Directa = {
+  descripcion: string
+  campos: Campos
+  hacer: (s: SupabaseClient, p: Record<string, unknown>) => Promise<unknown>
+}
+
+function filaCandidato(p: Record<string, unknown>) {
+  return Object.fromEntries(Object.entries(p).filter(([k]) => k !== 'id').map(([k, v]) => [k, v === '' ? null : v]))
+}
+
+async function guardar(q: PromiseLike<{ data: unknown; error: { message: string } | null }>) {
+  const { data, error } = await q
+  if (error) throw new Error(`No se pudo guardar: ${error.message}`)
+  if (!data) throw new Error('Candidato no encontrado.')
+  return data
+}
+
+async function tarea(s: SupabaseClient, idTarea: string, cambios: { estado?: string; nota?: unknown }) {
+  const r = await actualizarTareaAgente('ok', () => s, idTarea, cambios)
+  if (r.status !== 200) throw new Error((r.cuerpo as { error?: string }).error ?? 'No se pudo actualizar la tarea.')
+  return r.cuerpo
+}
+
+export const DIRECTAS: Record<string, Directa> = {
+  crear_candidato: {
+    descripcion: 'Apunta un candidato en el registro de captación. No contacta con nadie.',
+    campos: { ...CANDIDATO, nombre: req(CANDIDATO.nombre), programa: req(CANDIDATO.programa) },
+    hacer: (s, p) => guardar(s.from('agente_candidatos').insert(filaCandidato(p)).select('id, nombre, estado').single()),
+  },
+  actualizar_candidato: {
+    descripcion: 'Actualiza un candidato del registro.',
+    campos: { id, ...CANDIDATO },
+    hacer: (s, p) => guardar(s.from('agente_candidatos').update(filaCandidato(p)).eq('id', p.id as string).select('id, nombre, estado').maybeSingle()),
+  },
+  marcar_tarea_hecha: {
+    descripcion: 'Marca como resuelta una tarea asignada al agente.',
+    campos: { id, nota: texto(4000) },
+    hacer: (s, p) => tarea(s, p.id as string, { estado: 'resuelta', nota: p.nota }),
+  },
+  anotar_tarea: {
+    descripcion: 'Añade una nota a una tarea asignada al agente.',
+    campos: { id, nota: req(texto(4000)) },
+    hacer: (s, p) => tarea(s, p.id as string, { nota: p.nota }),
+  },
+}

@@ -27,6 +27,8 @@ export type DatosMasterControl = {
   limite: number
   /** Tareas abiertas por origen («cola:noticias», «salud:latam»…). */
   tareasOrigen?: Record<string, { id: string; titulo: string }>
+  /** «Pendiente de tu aprobación» (propuestas del agente); solo administración. */
+  bandeja?: React.ReactNode
 }
 
 /**
@@ -34,7 +36,7 @@ export type DatosMasterControl = {
  * nada. Un bloque nuevo (correo entrante, tareas…) es una sección más aquí y
  * su carga en page.tsx.
  */
-export default function MasterControl({ ahora, esAdmin, pendientes, atencion, salud, cifras, eventos, periodo, limite, tareasOrigen = {} }: DatosMasterControl) {
+export default function MasterControl({ ahora, esAdmin, pendientes, atencion, salud, cifras, eventos, periodo, limite, tareasOrigen = {}, bandeja }: DatosMasterControl) {
   return (
     <>
       <div className="page-header">
@@ -48,6 +50,8 @@ export default function MasterControl({ ahora, esAdmin, pendientes, atencion, sa
           <span className="status-pill status-pill--draft" style={{ fontFamily: 'var(--mono)', fontSize: '10px', letterSpacing: '0.04em' }}>ADMINISTRACIÓN</span>
         </div>
       </div>
+
+      {bandeja}
 
       <Bloque titulo="Requiere tu atención">
         {atencion.length === 0 ? (
