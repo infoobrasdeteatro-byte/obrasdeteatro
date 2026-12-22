@@ -32,6 +32,12 @@ import {
  * ninguna regla de moderación las señala; el resto, en revisión. La
  * respuesta devuelve el estado con el que quedó cada una.
  *
+ * PLAZO POR CONFIRMAR. En lotes que NO empiezan por «BDNS-», fecha_limite
+ * puede faltar (ausente, null o ""): la convocatoria se crea igual, en
+ * revisión y con deadline null. Moderación pone la fecha antes de aprobar;
+ * el trigger impide publicarla sin ella. En «BDNS-» la fecha sigue siendo
+ * obligatoria.
+ *
  * DESCARTES. Lo que esta ruta rechaza (duplicada, vencida, inválida) y lo que
  * el modelo de Make informa en «descartados» se guarda en
  * convocatorias_descartes (se borra a los 90 días) para poder medir el
@@ -109,7 +115,7 @@ export async function POST(req: NextRequest) {
 
   for (const item of sobre.convocatorias) {
     const url = urlDeEntrada(item)
-    const validada = validarConvocatoria(item)
+    const validada = validarConvocatoria(item, lote)
 
     if (!validada.ok) {
       resultados.push({ url_bases: url, resultado: 'invalida', motivo: validada.motivo })
@@ -117,7 +123,7 @@ export async function POST(req: NextRequest) {
     }
     const c = validada.convocatoria
 
-    if (estaVencida(c.fecha_limite)) {
+    if (c.fecha_limite !== null && estaVencida(c.fecha_limite)) {
       resultados.push({ url_bases: url, resultado: 'vencida', motivo: 'fecha_limite: es hoy o ya ha pasado (hora de Madrid).' })
       continue
     }
@@ -134,7 +140,8 @@ export async function POST(req: NextRequest) {
         pais_code: c.pais_code,
         ciudad: c.ciudad,
         entidad_convocante: c.entidad_convocante,
-        deadline: finDelDiaEnMadrid(c.fecha_limite),
+        // null = «plazo por confirmar»: solo posible en pendiente_revision (lo exige el trigger).
+        deadline: c.fecha_limite === null ? null : finDelDiaEnMadrid(c.fecha_limite),
         prize: c.dotacion,
         url_bases: c.url_bases,
         fuente_dominio: c.fuente_dominio,

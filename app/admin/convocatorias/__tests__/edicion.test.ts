@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { cambiosDeEdicion, fechaEnMadrid, validarEdicion, type CamposEdicion } from '../edicion'
+import { cambioDePlazo, cambiosDeEdicion, fechaEnMadrid, plazoPorConfirmar, validarEdicion, validarPlazo, type CamposEdicion } from '../edicion'
 
 const AHORA = new Date('2026-10-06T10:00:00Z')
 
@@ -37,5 +37,26 @@ describe('edición de una convocatoria de la Redacción', () => {
 
   it('la fecha guardada se muestra como el día de Madrid', () => {
     expect(fechaEnMadrid('2026-11-30T22:59:59Z')).toBe('2026-11-30')
+  })
+})
+
+describe('plazo por confirmar', () => {
+  it('solo es «plazo por confirmar» una de la Redacción sin fecha', () => {
+    expect(plazoPorConfirmar('redaccion', null)).toBe(true)
+    expect(plazoPorConfirmar('redaccion', '2026-11-30T22:59:59Z')).toBe(false)
+    expect(plazoPorConfirmar('usuario', null)).toBe(false)
+  })
+
+  it('editar sin fecha solo vale si ya estaba sin fecha; nunca se borra una fecha existente', () => {
+    expect(validarEdicion({ ...CAMPOS, fecha_limite: '' }, AHORA, true)).toBeNull()
+    expect(validarEdicion({ ...CAMPOS, fecha_limite: '' }, AHORA)).toMatch(/fecha límite/)
+    expect(cambiosDeEdicion({ ...CAMPOS, fecha_limite: '' }).deadline).toBeNull()
+  })
+
+  it('fijar el plazo: exige fecha válida y futura, y solo escribe deadline (nunca estado)', () => {
+    expect(validarPlazo('', AHORA)).toMatch(/fecha límite/)
+    expect(validarPlazo('2026-10-06', AHORA)).toMatch(/posterior a hoy/)
+    expect(validarPlazo('2026-11-30', AHORA)).toBeNull()
+    expect(cambioDePlazo('2026-11-30')).toEqual({ deadline: '2026-11-30T23:59:59+01:00' })
   })
 })

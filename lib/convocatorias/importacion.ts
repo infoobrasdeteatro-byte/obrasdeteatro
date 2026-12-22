@@ -53,7 +53,8 @@ export type ConvocatoriaEntrante = {
   pais_code: string
   ciudad: string | null
   entidad_convocante: string
-  fecha_limite: string
+  /** null = «plazo por confirmar» (solo en lotes que no son BDNS-). */
+  fecha_limite: string | null
   dotacion: string | null
   url_bases: string
   fuente_dominio: string
@@ -150,8 +151,16 @@ export function esFechaValida(v: string): boolean {
   return f.getUTCFullYear() === a && f.getUTCMonth() === m - 1 && f.getUTCDate() === d
 }
 
-/** Una convocatoria del lote. Si falla, solo esa se marca como inválida. */
-export function validarConvocatoria(item: unknown): ConvocatoriaValidada {
+/** Los lotes de la Base de Datos Nacional de Subvenciones (España) siguen exigiendo fecha límite. */
+export const esLoteBdns = (lote: string): boolean => lote.trim().startsWith('BDNS-')
+
+/**
+ * Una convocatoria del lote. Si falla, solo esa se marca como inválida.
+ * `lote` decide si la fecha es obligatoria: en «BDNS-» sí; en el resto puede
+ * faltar (ausente, null o vacía) y la convocatoria queda «plazo por confirmar».
+ * Una fecha enviada pero mal formada es inválida en cualquier lote.
+ */
+export function validarConvocatoria(item: unknown, lote: string = ''): ConvocatoriaValidada {
   if (!esObjeto(item)) return { ok: false, motivo: 'La convocatoria no es un objeto.' }
 
   const titulo = textoAcotado(item.titulo, MAX_TITULO)
@@ -174,8 +183,14 @@ export function validarConvocatoria(item: unknown): ConvocatoriaValidada {
   const entidad = textoAcotado(item.entidad_convocante, MAX_ENTIDAD)
   if (!entidad) return { ok: false, motivo: `entidad_convocante: obligatoria, de 1 a ${MAX_ENTIDAD} caracteres.` }
 
+  const sinFecha = item.fecha_limite === undefined || item.fecha_limite === null
+    || (typeof item.fecha_limite === 'string' && item.fecha_limite.trim() === '')
   const fecha = typeof item.fecha_limite === 'string' ? item.fecha_limite.trim() : ''
-  if (!esFechaValida(fecha)) return { ok: false, motivo: 'fecha_limite: obligatoria, con formato YYYY-MM-DD.' }
+  if (sinFecha) {
+    if (esLoteBdns(lote)) return { ok: false, motivo: 'fecha_limite: obligatoria, con formato YYYY-MM-DD.' }
+  } else if (!esFechaValida(fecha)) {
+    return { ok: false, motivo: 'fecha_limite: debe tener formato YYYY-MM-DD (o ir ausente/null si el plazo está por confirmar).' }
+  }
 
   const dotacion = opcional(item.dotacion, MAX_DOTACION)
   if (!dotacion.ok) return { ok: false, motivo: `dotacion: si se envía, de 1 a ${MAX_DOTACION} caracteres.` }
@@ -196,7 +211,7 @@ export function validarConvocatoria(item: unknown): ConvocatoriaValidada {
       pais_code: pais,
       ciudad: ciudad.valor,
       entidad_convocante: entidad,
-      fecha_limite: fecha,
+      fecha_limite: sinFecha ? null : fecha,
       dotacion: dotacion.valor,
       url_bases: url,
       fuente_dominio: dominio,

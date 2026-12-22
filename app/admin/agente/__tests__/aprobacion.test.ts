@@ -124,4 +124,53 @@ describe('con administración', () => {
     expect(r.texto).toContain('https://wa.me/34600000000')
     expect(red).not.toHaveBeenCalled()
   })
+
+  describe('convocatorias «plazo por confirmar»', () => {
+    const fila = (deadline: string | null) => ({ origen: 'redaccion', deadline, title: 'Festival', description: 'Texto', category: 'festival', pais_code: 'MX', ciudad: null })
+    const montarCall = (deadline: string | null) => {
+      montar(null)
+      estado.sesion = baseFalsa((op: Operacion) => {
+        if (op.tabla === 'calls' && op.accion === 'select') return { data: fila(deadline) }
+        if (op.accion === 'update') return { data: [{ id: U }] }
+        return undefined
+      })
+    }
+
+    it('aprobar una sin fecha límite: falla y no escribe nada', async () => {
+      montarCall(null)
+      const r = await ejecutarAccion('aprobar_convocatoria', { id: U }, ctx())
+      expect(r.ok).toBe(false)
+      expect(r.texto).toMatch(/plazo por confirmar/)
+      expect(estado.sesion.escrituras()).toEqual([])
+    })
+
+    it('aprobar una con fecha sigue funcionando', async () => {
+      montarCall('2099-12-31T22:59:59Z')
+      expect((await ejecutarAccion('aprobar_convocatoria', { id: U }, ctx())).ok).toBe(true)
+      expect(estado.sesion.escrituras()).toMatchObject([{ tabla: 'calls', valores: { estado: 'publicado' } }])
+    })
+
+    it('proponer_editar_convocatoria fija la fecha límite y no cambia el estado', async () => {
+      montarCall(null)
+      const r = await ejecutarAccion('editar_convocatoria', { id: U, fecha_limite: '2099-12-31' }, ctx())
+      expect(r.ok, r.texto).toBe(true)
+      const w = estado.sesion.escrituras()
+      expect(w).toHaveLength(1)
+      expect(w[0].valores).toMatchObject({ deadline: '2099-12-31T23:59:59+01:00' })
+      expect(w[0].valores).not.toHaveProperty('estado')
+    })
+
+    it('editar otros campos de una sin fecha la deja sin fecha (no inventa una)', async () => {
+      montarCall(null)
+      const r = await ejecutarAccion('editar_convocatoria', { id: U, title: 'Festival 2027' }, ctx())
+      expect(r.ok, r.texto).toBe(true)
+      expect(estado.sesion.escrituras()[0].valores).toMatchObject({ title: 'Festival 2027', deadline: null })
+    })
+
+    it('una fecha pasada se rechaza', async () => {
+      montarCall(null)
+      expect((await ejecutarAccion('editar_convocatoria', { id: U, fecha_limite: '2020-01-01' }, ctx())).ok).toBe(false)
+      expect(estado.sesion.escrituras()).toEqual([])
+    })
+  })
 })
