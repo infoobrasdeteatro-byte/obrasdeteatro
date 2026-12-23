@@ -48,6 +48,8 @@ export const COLAS: Cola[] = [
   { clave: 'tareas_urgentes', href: '/admin/tareas?vista=todas&prioridad=urgente', uno: 'tarea urgente', varios: 'tareas urgentes' },
   { clave: 'tareas', href: '/admin/tareas', uno: 'tarea abierta', varios: 'tareas abiertas', soloContador: true },
   { clave: 'correo', href: '/admin/correo?estado=pendientes', uno: 'correo sin atender', varios: 'correos sin atender', soloAdmin: true },
+  // Solo contador de su sección: son decenas y no urgen como una cola de moderación.
+  { clave: 'candidatos', href: '/admin/candidatos', uno: 'candidato propuesto', varios: 'candidatos propuestos', soloAdmin: true, soloContador: true },
   { clave: 'linkedin', href: '/admin/linkedin', uno: 'publicación de LinkedIn por revisar', varios: 'publicaciones de LinkedIn por revisar', soloAdmin: true },
 ]
 
@@ -97,7 +99,7 @@ export async function cargarPendientes(sesion: SupabaseClient, servicio: Supabas
   const tareas = consultasRecuentoTareas(sesion)
   const n = (tabla: string, estado: string) => sesion.from(tabla).select('id', { count: 'exact', head: true }).eq('estado', estado)
 
-  const [noticias, castings, reportes, convocatorias, cartelera, verificaciones, reclamaciones, sugerencias, avisos, recordatorios, correo, tareasAbiertas, tareasVencidas, tareasUrgentes, linkedin] = await Promise.all([
+  const [noticias, castings, reportes, convocatorias, cartelera, verificaciones, reclamaciones, sugerencias, avisos, recordatorios, correo, tareasAbiertas, tareasVencidas, tareasUrgentes, linkedin, candidatos] = await Promise.all([
     contar(n('noticias', ESTADO_PENDIENTE.noticias)),
     contar(n('castings', ESTADO_PENDIENTE.castings)),
     contar(n('casting_reportes', ESTADO_PENDIENTE.reportes)),
@@ -117,12 +119,16 @@ export async function cargarPendientes(sesion: SupabaseClient, servicio: Supabas
     esAdmin
       ? contar(sesion.from('linkedin_publicaciones').select('id', { count: 'exact', head: true }).in('estado', ['pendiente', 'error']))
       : Promise.resolve(undefined),
+    // Candidatos de captación por revisar (tabla sin acceso desde el cliente: clave de servicio, solo admin).
+    esAdmin
+      ? contar(servicio.from('agente_candidatos').select('id', { count: 'exact', head: true }).eq('estado', 'propuesto'))
+      : Promise.resolve(undefined),
   ])
 
   const p: Pendientes = {
     noticias, castings, reportes, convocatorias, cartelera, verificaciones, reclamaciones, sugerencias,
     tareas: tareasAbiertas, tareas_vencidas: tareasVencidas, tareas_urgentes: tareasUrgentes,
   }
-  if (esAdmin) { p.avisos = avisos ?? null; p.recordatorios = recordatorios ?? null; p.correo = correo ?? null; p.linkedin = linkedin ?? null }
+  if (esAdmin) { p.avisos = avisos ?? null; p.recordatorios = recordatorios ?? null; p.correo = correo ?? null; p.linkedin = linkedin ?? null; p.candidatos = candidatos ?? null }
   return p
 }

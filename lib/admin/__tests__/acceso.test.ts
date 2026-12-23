@@ -38,7 +38,7 @@ describe('guard de roles del Master Control', () => {
 
 describe('secciones', () => {
   it('son 19 en cinco grupos', () => {
-    expect(GRUPOS_SECCIONES.flatMap(g => g.secciones)).toHaveLength(19)
+    expect(GRUPOS_SECCIONES.flatMap(g => g.secciones)).toHaveLength(20)
     expect(GRUPOS_SECCIONES.map(g => g.titulo)).toEqual(['Moderación', 'Catálogos', 'Comunidad', 'Equipo', 'Comunicación'])
   })
   it('moderación no ve Embajadores, Elenco Fundador, Avisos de perfil, Recordatorio de confirmación, Correo entrante ni LinkedIn', () => {
@@ -51,7 +51,7 @@ describe('secciones', () => {
     expect(hrefs).not.toContain('/admin/recordatorio-confirmacion')
     expect(hrefs).not.toContain('/admin/correo')
     expect(hrefs).not.toContain('/admin/linkedin')
-    expect(seccionesVisibles(true).flatMap(g => g.secciones)).toHaveLength(19)
+    expect(seccionesVisibles(true).flatMap(g => g.secciones)).toHaveLength(20)
   })
 })
 
