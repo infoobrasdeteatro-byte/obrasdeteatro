@@ -36,7 +36,7 @@ export default async function CandidatosPage({ searchParams }: Props) {
   const s = createServiceClient() as unknown as SupabaseClient
   const base = () => s.from('agente_candidatos') as unknown as { select: (c: string, o?: { count: 'exact'; head: true }) => Consulta }
   const [lista, total, propuestos] = await Promise.all([
-    aplicarFiltros(base().select('id, nombre, programa, estado, canal, contacto, notas, created_at, proximo_recordatorio'), f),
+    aplicarFiltros(base().select('id, nombre, programa, estado, canal, contacto, frase_reconocimiento, notas, created_at, proximo_recordatorio'), f),
     aplicarFiltros(base().select('id', { count: 'exact', head: true }), f, false),
     base().select('id', { count: 'exact', head: true }).eq('estado', 'propuesto'),
   ])
@@ -75,7 +75,7 @@ export default async function CandidatosPage({ searchParams }: Props) {
         {(f.q || f.programa || f.estado) && <Link href="/admin/candidatos" className="table-link">Quitar filtros</Link>}
       </form>
 
-      <TablaCandidatos filas={filas.map(c => ({ ...c, extracto: extracto(c.notas) }))} />
+      <TablaCandidatos filas={filas.map(c => ({ ...c, extracto: extracto(c.notas, 160) }))} />
 
       <nav aria-label="Paginación" style={{ display: 'flex', gap: '16px', alignItems: 'center', marginTop: '16px', fontSize: '13px' }}>
         {f.pagina > 1 ? <Link href={enlace(f.pagina - 1)} className="table-link">← Anteriores</Link> : <span />}
