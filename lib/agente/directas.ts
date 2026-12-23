@@ -6,9 +6,16 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { actualizarTareaAgente } from '@/lib/tareas/agente'
 import { entero, id, req, texto, uno, type Campos } from './campos'
+import { ESTADOS } from '@/lib/candidatos/catalogo'
 
 export const PROGRAMAS = ['embajador', 'fundador', 'escuela', 'asociacion', 'suscriptor', 'otro'] as const
-/** «aprobado» solo lo pone la aprobación de una propuesta. */
+/**
+ * Estados con los que el agente puede CREAR un candidato: un candidato nuevo no
+ * nace «aprobado». Para ACTUALIZAR vale la lista completa del panel (ESTADOS,
+ * lib/candidatos/catalogo.ts), «aprobado» incluido: el agente solo lo pone para
+ * registrar una aprobación que Renee le ha dado expresamente. Aprobar en el
+ * registro no contacta con nadie.
+ */
 export const ESTADOS_CANDIDATO_AGENTE = ['propuesto', 'preinvitacion_enviada', 'respondio', 'invitacion_enviada', 'aceptado', 'descartado'] as const
 
 export const CANDIDATO: Campos = {
@@ -47,8 +54,8 @@ export const DIRECTAS: Record<string, Directa> = {
     hacer: (s, p) => guardar(s.from('agente_candidatos').insert(filaCandidato(p)).select('id, nombre, estado').single()),
   },
   actualizar_candidato: {
-    descripcion: 'Actualiza un candidato del registro.',
-    campos: { id, ...CANDIDATO },
+    descripcion: `Actualiza un candidato del registro. Estados: ${ESTADOS.join(', ')}. Pon «aprobado» solo cuando Renee lo haya decidido expresamente; aprobar no contacta con nadie.`,
+    campos: { id, ...CANDIDATO, estado: uno(ESTADOS) },
     hacer: (s, p) => guardar(s.from('agente_candidatos').update(filaCandidato(p)).eq('id', p.id as string).select('id, nombre, estado').maybeSingle()),
   },
   marcar_tarea_hecha: {
