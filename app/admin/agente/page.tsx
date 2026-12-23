@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import Link from 'next/link'
 import type { Metadata } from 'next'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
@@ -36,7 +37,7 @@ export default async function AgentePage() {
   const [llaves, registro, candidatos] = await Promise.all([
     s.from('agente_llaves').select('id, nombre, prefijo, creada_at, caduca_at, revocada_at, ultimo_uso_at').order('creada_at', { ascending: false }).limit(20),
     s.from('agente_registro').select('id, herramienta, parametros, resultado, ip, at').order('at', { ascending: false }).limit(200),
-    s.from('agente_candidatos').select('id, nombre, programa, canal, contacto, fuente_url, estado, proximo_recordatorio, updated_at').order('updated_at', { ascending: false }).limit(200),
+    s.from('agente_candidatos').select('id', { count: 'exact', head: true }),
   ])
 
   type L = { id: string; nombre: string; prefijo: string; creada_at: string; caduca_at: string; revocada_at: string | null; ultimo_uso_at: string | null }
@@ -47,7 +48,6 @@ export default async function AgentePage() {
     creada: fecha(l.creada_at), caduca: fecha(l.caduca_at), ultimoUso: fecha(l.ultimo_uso_at),
   }))
   const registros = (registro.data ?? []) as { id: number; herramienta: string; parametros: string | null; resultado: string; ip: string | null; at: string }[]
-  const lista = (candidatos.data ?? []) as { id: string; nombre: string; programa: string; canal: string | null; contacto: string | null; fuente_url: string | null; estado: string; proximo_recordatorio: string | null }[]
 
   const titulo = (t: string) => <h2 className="obras-stat-label" style={{ margin: '28px 0 12px' }}>{t}</h2>
   const celda: React.CSSProperties = { padding: '8px 10px', borderTop: '1px solid var(--border)', textAlign: 'left', verticalAlign: 'top', overflowWrap: 'anywhere' }
@@ -80,28 +80,7 @@ export default async function AgentePage() {
       </div>
 
       {titulo('Registro de captación')}
-      <div className="account-card" style={{ padding: 0, overflowX: 'auto' }}>
-        {lista.length === 0 ? <p style={{ padding: '18px 20px', fontSize: '13px', color: 'var(--muted)' }}>Sin candidatos todavía.</p> : (
-          <table style={tabla}>
-            <thead><tr>{['Nombre', 'Programa', 'Contacto', 'Estado', 'Próximo recordatorio'].map(h => <th key={h} style={celda}>{h}</th>)}</tr></thead>
-            <tbody>
-              {lista.map(c => (
-                <tr key={c.id}>
-                  <td style={celda}>
-                    {c.fuente_url && /^https?:\/\//i.test(c.fuente_url)
-                      ? <a href={c.fuente_url} target="_blank" rel="noopener noreferrer nofollow" className="table-link">{c.nombre}</a>
-                      : c.nombre}
-                  </td>
-                  <td style={celda}>{c.programa}</td>
-                  <td style={celda}>{[c.canal, c.contacto].filter(Boolean).join(' · ') || '—'}</td>
-                  <td style={celda}>{c.estado.replaceAll('_', ' ')}</td>
-                  <td style={celda}>{c.proximo_recordatorio ?? '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+      <Link href="/admin/candidatos" className="table-link">Ver candidatos ({candidatos.count ?? '?'})</Link>
     </Marco>
   )
 }

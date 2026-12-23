@@ -7,7 +7,7 @@
 export type ClaveCola =
   | 'noticias' | 'castings' | 'reportes' | 'convocatorias' | 'cartelera'
   | 'verificaciones' | 'reclamaciones' | 'sugerencias' | 'avisos' | 'recordatorios' | 'correo'
-  | 'tareas' | 'tareas_vencidas' | 'tareas_urgentes' | 'linkedin'
+  | 'tareas' | 'tareas_vencidas' | 'tareas_urgentes' | 'linkedin' | 'candidatos'
 
 export type Seccion = {
   href: string
@@ -55,6 +55,7 @@ export const GRUPOS_SECCIONES: GrupoSecciones[] = [
     titulo: 'Equipo',
     secciones: [
       { href: '/admin/tareas', titulo: 'Tareas', descripcion: 'Lo que hay que hacer y quién lo hace', colas: ['tareas'] },
+      { href: '/admin/candidatos', titulo: 'Candidatos', descripcion: 'Captación: los que propone Muse', soloAdmin: true, colas: ['candidatos'] },
     ],
   },
   {

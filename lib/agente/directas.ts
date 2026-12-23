@@ -11,7 +11,7 @@ export const PROGRAMAS = ['embajador', 'fundador', 'escuela', 'asociacion', 'sus
 /** «aprobado» solo lo pone la aprobación de una propuesta. */
 export const ESTADOS_CANDIDATO_AGENTE = ['propuesto', 'preinvitacion_enviada', 'respondio', 'invitacion_enviada', 'aceptado', 'descartado'] as const
 
-const CANDIDATO: Campos = {
+export const CANDIDATO: Campos = {
   nombre: texto(160), programa: uno(PROGRAMAS), canal: texto(60), contacto: texto(320), fuente_url: texto(1000),
   frase_reconocimiento: texto(1000), estado: uno(ESTADOS_CANDIDATO_AGENTE), colegas_traidos: entero(0, 100000),
   proximo_recordatorio: texto(10, { desc: 'AAAA-MM-DD; vacío para quitarlo.' }), notas: texto(4000),
