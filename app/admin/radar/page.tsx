@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { leerAcceso } from '@/lib/admin/acceso'
 import { literalLike } from '@/lib/correo/presentacion'
-import { COLUMNAS, hoy, ordenarFuentes, PERMISOS, PERMISOS_SIN_CONTACTO, TIPOS, type Fuente } from '@/lib/radar/radar'
+import { cadaDias, COLUMNAS, hoy, ordenarFuentes, PERMISOS, PERMISOS_SIN_CONTACTO, TIPOS, type Fuente } from '@/lib/radar/radar'
 import { Cabecera, Marco } from '../tareas/comun'
 
 export const metadata: Metadata = {
@@ -126,7 +126,7 @@ export default async function RadarPage({ searchParams }: Props) {
                   <span className={`correo-etiqueta${sinContacto ? ' radar-sin-contacto' : ''}`}>{sinContacto ? `⚠ ${legible(x.permiso)}` : legible(x.permiso)}</span>
                   {!x.activa && <span className="correo-etiqueta">inactiva</span>}
                 </div>
-                <p className="radar-dato">Próxima revisión: <strong>{fecha(x.proxima_revision)}</strong> · cada {x.frecuencia_dias} {x.frecuencia_dias === 1 ? 'día' : 'días'}</p>
+                <p className="radar-dato">Próxima revisión: <strong>{fecha(x.proxima_revision)}</strong> · {cadaDias(x.frecuencia_dias)}</p>
                 <p className="radar-dato">
                   Última: {fecha(x.ultima_revision)}{x.ultimo_resultado ? ` · ${legible(x.ultimo_resultado)}` : ''}
                 </p>

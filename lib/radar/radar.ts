@@ -92,6 +92,22 @@ export const esFecha = (v: unknown): v is string =>
 export const hoy = (ahora: Date = new Date()) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).format(ahora)
 
+/** «cada día», «cada 2 días»… */
+export const cadaDias = (n: number) => (n === 1 ? 'cada día' : `cada ${n} días`)
+
+/**
+ * Al cambiar la frecuencia de una fuente ya revisada, la próxima revisión se
+ * recalcula desde la última con la frecuencia nueva (si queda en el pasado, la
+ * fuente pasa a estar vencida). Sin revisión previa o sin cambio de
+ * frecuencia, no se toca. Devuelve la fecha nueva o undefined.
+ */
+export function proximaTrasCambio(
+  actual: { frecuencia_dias?: number; ultima_revision?: string | null }, nueva: number | undefined,
+): string | undefined {
+  if (nueva === undefined || nueva === actual.frecuencia_dias || !actual.ultima_revision) return undefined
+  return sumarDias(actual.ultima_revision, nueva)
+}
+
 const RANGO_PRIORIDAD: Record<string, number> = { alta: 0, media: 1, baja: 2 }
 
 /** Orden del radar: primero la próxima revisión más antigua; a igual fecha, la prioridad más alta. */

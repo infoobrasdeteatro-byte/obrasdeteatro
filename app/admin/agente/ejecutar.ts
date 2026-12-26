@@ -17,7 +17,7 @@ import { COLUMNAS_ADMIN, filaDeFormulario as filaEspacio, redesParaFormulario, v
 import { filaPrograma, PROGRAMA_VACIO, validarPrograma, type CamposPrograma } from '@/lib/mediateca/programa-form'
 import { MAX_RESUMEN } from '@/lib/noticias/importacion'
 import { buscarDuplicada, loteAgente, validarAlta, type TipoAlta } from '@/lib/agente/altas'
-import { buscarDuplicadaFuente, validarFuente } from '@/lib/radar/radar'
+import { buscarDuplicadaFuente, cadaDias, proximaTrasCambio, validarFuente } from '@/lib/radar/radar'
 import { finDelDiaEnMadrid, hoyEnMadrid } from '@/lib/convocatorias/importacion'
 import { cambiosDeEdicion as cambiosNoticia, validarEdicion as validarNoticia } from '../noticias/edicion'
 import { cambiosDeEdicion as cambiosCall, fechaEnMadrid, plazoPorConfirmar, validarEdicion as validarCall } from '../convocatorias/edicion'
@@ -191,13 +191,17 @@ async function fuenteRadar(c: Contexto, p: P, edicion: boolean): Promise<string>
   if ('error' in v) falla(v.error)
   const datos = (v as { datos: P }).datos
   let tipo = datos.tipo as string | undefined, url = datos.url_oficial as string | undefined
-  if (edicion && (tipo === undefined || url === undefined)) {
-    const actual = await leerServicio<{ tipo: string; url_oficial: string }>(c, 'radar_fuentes', 'tipo, url_oficial', p.id)
+  let proxima: string | undefined
+  if (edicion) {
+    const actual = await leerServicio<{ tipo: string; url_oficial: string; frecuencia_dias?: number; ultima_revision?: string | null }>(
+      c, 'radar_fuentes', 'tipo, url_oficial, frecuencia_dias, ultima_revision', p.id)
     tipo ??= actual.tipo; url ??= actual.url_oficial
+    proxima = proximaTrasCambio(actual, datos.frecuencia_dias as number | undefined)
   }
   const duplicada = await buscarDuplicadaFuente(c.servicio, url as string, tipo as string, { excluirFuente: edicion ? p.id : undefined, excluirPropuesta: c.propuestaId })
   if (duplicada) falla(duplicada)
-  const fila = Object.fromEntries(Object.entries(datos).filter(([k]) => k !== 'id').map(([k, x]) => [k, x === '' ? null : x]))
+  const fila: Record<string, unknown> = Object.fromEntries(Object.entries(datos).filter(([k]) => k !== 'id').map(([k, x]) => [k, x === '' ? null : x]))
+  if (proxima) fila.proxima_revision = proxima
   const q = edicion
     ? c.servicio.from('radar_fuentes').update(fila).eq('id', p.id).select('id').maybeSingle()
     : c.servicio.from('radar_fuentes').insert(fila).select('id').single()
@@ -205,7 +209,8 @@ async function fuenteRadar(c: Contexto, p: P, edicion: boolean): Promise<string>
   if (error?.code === '23505') falla('Posible duplicada: ya existe una fuente con la misma URL oficial y el mismo tipo.')
   if (error || !data) falla(error?.message ?? 'La fuente ya no existe.')
   const id = (data as { id: string }).id
-  return edicion ? `Fuente actualizada (id ${id}).` : `Fuente creada (id ${id}).`
+  if (!edicion) return `Fuente creada (id ${id}).`
+  return proxima ? `Fuente actualizada (id ${id}). Nueva frecuencia: ${cadaDias(datos.frecuencia_dias as number)}; próxima revisión: ${proxima}.` : `Fuente actualizada (id ${id}).`
 }
 
 async function leerServicio<T>(c: Contexto, tabla: string, columnas: string, id: string): Promise<T> {
