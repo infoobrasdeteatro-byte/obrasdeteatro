@@ -7,6 +7,7 @@ import { createServiceClient } from '@/lib/supabase/service'
 import { leerAcceso } from '@/lib/admin/acceso'
 import { generarLlave } from '@/lib/agente/llaves'
 import { esTipoAccion } from '@/lib/agente/catalogo'
+import { notaEdicion } from '@/lib/agente/diferencias'
 import { ejecutarAccion } from './ejecutar'
 
 /**
@@ -55,12 +56,14 @@ export async function aprobarPropuesta(id: string, payload?: Record<string, unkn
   if (!fila) return { ok: false, texto: 'Ya no estaba pendiente: recarga la página.' }
 
   const r = await ejecutarAccion(fila.tipo_accion, payload ?? fila.payload, { sesion: a.sesion, servicio: s, adminId: a.adminId, propuestaId: id })
+  // Si se editó antes de aprobar, queda constancia de lo que propuso el agente.
+  const texto = r.texto + (payload && r.ok ? notaEdicion(fila.payload ?? {}, r.payload) : '')
   const { error: e2 } = await s.from('agente_propuestas')
-    .update({ estado: r.ok ? 'ejecutada' : 'fallida', resultado: r.texto.slice(0, 8000), ...(r.payload ? { payload: r.payload } : {}) })
+    .update({ estado: r.ok ? 'ejecutada' : 'fallida', resultado: texto.slice(0, 8000), ...(r.payload ? { payload: r.payload } : {}) })
     .eq('id', id)
   if (e2) console.error('agente: no se pudo cerrar la propuesta', id, e2.message)
   refrescar()
-  return { ok: r.ok, texto: r.texto }
+  return { ok: r.ok, texto }
 }
 
 export async function rechazarPropuesta(id: string, nota: string): Promise<Respuesta> {

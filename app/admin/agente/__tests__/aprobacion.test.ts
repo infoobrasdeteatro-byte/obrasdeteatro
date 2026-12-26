@@ -178,13 +178,13 @@ describe('con administración', () => {
 describe('fuentes y radar al aprobar', () => {
   const FUENTE = { nombre: 'Fuente de prueba radar', tipo: 'convocatoria', pais_code: 'CL', prioridad: 'media', url_oficial: 'https://www.matucana100.cl', frecuencia_dias: 7 }
 
-  function montarRadar(propuesta: { tipo_accion: string; payload: Record<string, unknown> }, previa?: string) {
+  function montarRadar(propuesta: { tipo_accion: string; payload: Record<string, unknown> }, previa?: string, actual: Record<string, unknown> = {}) {
     estado.sesion = baseFalsa((op: Operacion) => (op.tabla === 'profile_roles' ? { data: [{ role: 'admin' }] } : undefined))
     estado.servicio = baseFalsa((op: Operacion) => {
       if (op.tabla === 'agente_propuestas' && op.accion === 'select' && op.unica) return { data: { tipo_accion: previa ?? propuesta.tipo_accion } }
       if (op.tabla === 'agente_propuestas' && op.accion === 'select') return { data: [] }
       if (op.tabla === 'agente_propuestas' && op.accion === 'update') return { data: [{ ...propuesta }] }
-      if (op.tabla === 'radar_fuentes' && op.accion === 'select' && op.filtros.some(f => f[1] === 'id')) return { data: { tipo: 'convocatoria', url_oficial: FUENTE.url_oficial } }
+      if (op.tabla === 'radar_fuentes' && op.accion === 'select' && op.filtros.some(f => f[1] === 'id')) return { data: { tipo: 'convocatoria', url_oficial: FUENTE.url_oficial, ...actual } }
       if (op.tabla === 'radar_fuentes' && op.accion === 'select') return { data: null }
       if (op.tabla === 'radar_fuentes' && (op.accion === 'insert' || op.accion === 'update')) return { data: { id: U } }
       return undefined
@@ -211,6 +211,44 @@ describe('fuentes y radar al aprobar', () => {
       { tabla: 'radar_fuentes', accion: 'update', valores: { notas: 'Revisar los lunes', frecuencia_dias: 3 } },
       { tabla: 'agente_propuestas', valores: { estado: 'ejecutada' } },
     ])
+  })
+
+  it('editar_fuente_radar: al cambiar la frecuencia se recalcula la próxima revisión desde la última', async () => {
+    montarRadar({ tipo_accion: 'editar_fuente_radar', payload: { id: U, frecuencia_dias: 2 } }, undefined,
+      { frecuencia_dias: 7, ultima_revision: '2026-12-26' })
+    const r = await aprobarPropuesta(U)
+    expect(r).toEqual({ ok: true, texto: `Fuente actualizada (id ${U}). Nueva frecuencia: cada 2 días; próxima revisión: 2026-12-28.` })
+    expect(estado.servicio.escrituras()).toMatchObject([
+      { tabla: 'agente_propuestas', valores: { estado: 'aprobada' } },
+      { tabla: 'radar_fuentes', accion: 'update', valores: { frecuencia_dias: 2, proxima_revision: '2026-12-28' } },
+      { tabla: 'agente_propuestas', valores: { estado: 'ejecutada' } },
+    ])
+  })
+
+  it('editar_fuente_radar: sin cambiar la frecuencia, la próxima revisión no se toca', async () => {
+    montarRadar({ tipo_accion: 'editar_fuente_radar', payload: { id: U, notas: 'x' } }, undefined,
+      { frecuencia_dias: 7, ultima_revision: '2026-12-26' })
+    await aprobarPropuesta(U)
+    const update = estado.servicio.escrituras().find(x => x.tabla === 'radar_fuentes')
+    expect(update?.valores).not.toHaveProperty('proxima_revision')
+  })
+
+  it('«Editar y aprobar» un alta pendiente: crea una sola fuente con la frecuencia elegida y deja constancia', async () => {
+    montarRadar({ tipo_accion: 'crear_fuente_radar', payload: FUENTE })
+    const r = await aprobarPropuesta(U, { ...FUENTE, frecuencia_dias: 1 })
+    expect(r.ok).toBe(true)
+    expect(r.texto).toBe(`Fuente creada (id ${U}).\nEditada en el panel antes de aprobar: frecuencia dias: 7 → 1.`)
+    const altas = estado.servicio.escrituras().filter(x => x.tabla === 'radar_fuentes')
+    expect(altas).toHaveLength(1)
+    expect(altas[0]).toMatchObject({ accion: 'insert', valores: { frecuencia_dias: 1 } })
+    expect(estado.servicio.escrituras().at(-1)?.valores).toMatchObject({ estado: 'ejecutada', resultado: r.texto, payload: { frecuencia_dias: 1 } })
+  })
+
+  it('«Editar y aprobar» rechaza una frecuencia de 0 días sin crear nada', async () => {
+    montarRadar({ tipo_accion: 'crear_fuente_radar', payload: FUENTE })
+    const r = await aprobarPropuesta(U, { ...FUENTE, frecuencia_dias: 0 })
+    expect(r.ok).toBe(false)
+    expect(estado.servicio.escrituras().filter(x => x.tabla === 'radar_fuentes')).toEqual([])
   })
 
   it('al aprobar se vuelve a validar: una URL http falla con el motivo real', async () => {
