@@ -81,10 +81,6 @@ export default function MasterControl({ ahora, esAdmin, pendientes, atencion, sa
         </div>
       </Bloque>
 
-      <Bloque titulo="La plataforma en cifras">
-        <BloqueCifras c={cifras} />
-      </Bloque>
-
       <Bloque titulo="Actividad">
         <nav className="mc-pestanas" aria-label="Periodo de la actividad">
           {(Object.keys(PERIODOS) as Periodo[]).map(p => (
@@ -121,12 +117,6 @@ export default function MasterControl({ ahora, esAdmin, pendientes, atencion, sa
         )}
       </Bloque>
 
-      {esAdmin && (
-        <Bloque titulo="Preinvitación">
-          <GeneradorPreinvitacion />
-        </Bloque>
-      )}
-
       <Bloque titulo="Secciones">
         {seccionesVisibles(esAdmin).map(g => (
           <div key={g.titulo} style={{ marginBottom: '18px' }}>
@@ -148,6 +138,16 @@ export default function MasterControl({ ahora, esAdmin, pendientes, atencion, sa
           </div>
         ))}
       </Bloque>
+
+      <Bloque titulo="La plataforma en cifras">
+        <BloqueCifras c={cifras} />
+      </Bloque>
+
+      {esAdmin && (
+        <Bloque titulo="Preinvitación">
+          <GeneradorPreinvitacion />
+        </Bloque>
+      )}
     </>
   )
 }
