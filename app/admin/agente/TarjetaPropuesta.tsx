@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import type { Campos } from '@/lib/agente/campos'
+import { useVersionNueva } from '@/lib/admin/version'
 import { aprobarPropuesta, rechazarPropuesta } from './acciones'
 
 export type Tarjeta = {
@@ -23,6 +24,8 @@ const aTexto = (v: unknown) => (Array.isArray(v) ? v.join('\n') : typeof v === '
 export default function TarjetaPropuesta({ t }: { t: Tarjeta }) {
   const router = useRouter()
   const [pendiente, iniciar] = useTransition()
+  // Con una versión nueva publicada, esta pantalla llamaría a la anterior: no se aprueba hasta recargar.
+  const antigua = useVersionNueva()
   const [editando, setEditando] = useState(false)
   const [rechazando, setRechazando] = useState(false)
   const [nota, setNota] = useState('')
@@ -134,12 +137,12 @@ export default function TarjetaPropuesta({ t }: { t: Tarjeta }) {
         ) : (
           <>
             {!cambiado && !editando && (
-              <button type="button" className="ds-btn-primary" disabled={pendiente} onClick={() => ejecutar(() => aprobarPropuesta(t.id))}>
+              <button type="button" className="ds-btn-primary" disabled={pendiente || antigua} title={antigua ? 'Recarga la página antes de aprobar' : undefined} onClick={() => ejecutar(() => aprobarPropuesta(t.id))}>
                 {pendiente ? 'Ejecutando…' : 'Aprobar y ejecutar'}
               </button>
             )}
             {nombres.length > 0 && (cambiado || editando ? (
-              <button type="button" className="ds-btn-primary" disabled={pendiente} onClick={() => ejecutar(() => aprobarPropuesta(t.id, datos))}>
+              <button type="button" className="ds-btn-primary" disabled={pendiente || antigua} title={antigua ? 'Recarga la página antes de aprobar' : undefined} onClick={() => ejecutar(() => aprobarPropuesta(t.id, datos))}>
                 {pendiente ? 'Ejecutando…' : 'Editar y aprobar'}
               </button>
             ) : (

@@ -9,6 +9,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { createServiceClient } from '@/lib/supabase/service'
 import { accion, esTipoAccion } from '@/lib/agente/catalogo'
 import { idsObjetivo } from '@/lib/agente/propuestas'
+import AvisoVersion from './AvisoVersion'
 import TarjetaPropuesta, { type Tarjeta } from './TarjetaPropuesta'
 
 const MOSTRADAS = 30
@@ -78,6 +79,7 @@ export default async function BandejaAgente() {
 
   return (
     <section style={{ marginBottom: '32px' }} aria-labelledby="bandeja-agente">
+      <AvisoVersion version={process.env.VERCEL_DEPLOYMENT_ID ?? null} />
       <div style={{ borderBottom: '1px solid var(--border)', paddingBottom: '8px', marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
         <h2 id="bandeja-agente" className="obras-stat-label" style={{ margin: 0 }}>Pendiente de tu aprobación</h2>
         {total > 0 && <span className="sid-contador" aria-label={`${total} propuestas pendientes`}>{total > 99 ? '99+' : total}</span>}
