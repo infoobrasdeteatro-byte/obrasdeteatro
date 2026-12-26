@@ -181,10 +181,32 @@ export const ACCIONES = {
     campos: { id, motivo_rechazo: req(texto(1000)) }, objetivo: obj('casting_reportes', 'casting_id, motivo, estado, created_at'),
   },
 
+  crear_casting: {
+    seccion: 'Castings', titulo: 'Alta de un casting abierto de la Redacción (se publica al aprobarlo, junto a las convocatorias)',
+    campos: {
+      titulo: req(texto(200)), compania: req(texto(200, { desc: 'Compañía o productora que convoca.' })),
+      pais_code: req(texto(2, { desc: 'Código ISO de uno de los 20 países del ámbito.' })), ciudad: texto(100),
+      fecha_limite: req(texto(10, { desc: 'AAAA-MM-DD, futura (hora de Madrid).' })),
+      url_bases: req(texto(2000, { desc: 'URL https de la convocatoria oficial del casting.' })),
+      descripcion: req(texto(600, { desc: 'Resumen breve con palabras propias.' })),
+    },
+  },
+
   // ── Convocatorias ─────────────────────────────────────────────────────────
   aprobar_convocatoria: { seccion: 'Convocatorias', titulo: 'Aprobar una convocatoria', campos: { id }, objetivo: obj('calls', COL_CALL) },
   rechazar_convocatoria: { seccion: 'Convocatorias', titulo: 'Rechazar una convocatoria', campos: { id, motivo_rechazo: req(texto(1000)) }, objetivo: obj('calls', COL_CALL) },
   editar_convocatoria: { seccion: 'Convocatorias', titulo: 'Editar una convocatoria en revisión (también fijar la fecha límite de las «plazo por confirmar»)', campos: { id, ...CAMPOS_CONVOCATORIA }, objetivo: obj('calls', COL_CALL) },
+
+  crear_convocatoria: {
+    seccion: 'Convocatorias', titulo: 'Alta de una convocatoria abierta (se publica al aprobarla)',
+    campos: {
+      titulo: req(texto(200)), entidad_convocante: req(texto(200)), pais_code: req(texto(2, { desc: 'Código ISO de uno de los 20 países del ámbito.' })),
+      ciudad: texto(100), fecha_limite: req(texto(10, { desc: 'AAAA-MM-DD, futura (hora de Madrid).' })),
+      url_bases: req(texto(2000, { desc: 'URL https de las bases oficiales.' })),
+      descripcion: req(texto(600, { desc: 'Resumen breve con palabras propias.' })),
+      categoria: req(uno(['festival', 'premio', 'residencia', 'beca', 'ayuda'])), dotacion: texto(200),
+    },
+  },
 
   // ── Cartelera ─────────────────────────────────────────────────────────────
   moderar_espectaculo: {

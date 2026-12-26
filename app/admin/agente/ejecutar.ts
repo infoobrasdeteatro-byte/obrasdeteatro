@@ -16,6 +16,8 @@ import { filaDeFormulario as filaColaborador, intercambiarOrden, validarColabora
 import { COLUMNAS_ADMIN, filaDeFormulario as filaEspacio, redesParaFormulario, validarEspacio, type CamposEspacio } from '@/lib/espacios/espacios'
 import { filaPrograma, PROGRAMA_VACIO, validarPrograma, type CamposPrograma } from '@/lib/mediateca/programa-form'
 import { MAX_RESUMEN } from '@/lib/noticias/importacion'
+import { buscarDuplicada, loteAgente, validarAlta, type TipoAlta } from '@/lib/agente/altas'
+import { finDelDiaEnMadrid, hoyEnMadrid } from '@/lib/convocatorias/importacion'
 import { cambiosDeEdicion as cambiosNoticia, validarEdicion as validarNoticia } from '../noticias/edicion'
 import { cambiosDeEdicion as cambiosCall, fechaEnMadrid, plazoPorConfirmar, validarEdicion as validarCall } from '../convocatorias/edicion'
 import * as correo from '../correo/acciones'
@@ -156,6 +158,32 @@ async function moderarCasting(c: Contexto, id: string, cambios: Record<string, u
 const cerrarReporte = (c: Contexto, id: string) => escribir(c.sesion.from('casting_reportes')
   .update({ estado: 'revisado', revisado_por: c.adminId, revisado_en: new Date().toISOString() }).eq('id', id).eq('estado', 'pendiente').select('id'))
 
+/**
+ * Alta aprobada de una convocatoria o un casting de la Redacción: se vuelve a
+ * validar (el plazo pudo vencer y la misma convocatoria pudo entrar por otra
+ * vía), se crea en revisión, como las de Make, y se publica con la sesión de
+ * administración, igual que «Aprobar» en el panel.
+ */
+async function alta(c: Contexto, tipo: TipoAlta, p: P): Promise<string> {
+  const v = validarAlta(tipo, p)
+  if (!v.ok) falla(v.error)
+  const a = (v as Extract<typeof v, { ok: true }>).convocatoria
+  const duplicada = await buscarDuplicada(c.servicio, a, c.propuestaId)
+  if (duplicada) falla(duplicada)
+  const { data: redaccion } = await c.servicio.from('profiles').select('id').eq('slug', 'redaccion').is('deleted_at', null).maybeSingle()
+  if (!redaccion) falla('No se encontró el perfil de la Redacción.')
+  const { data: creada, error } = await c.servicio.from('calls').insert({
+    profile_id: (redaccion as { id: string }).id, origen: 'redaccion', estado: 'pendiente_revision',
+    title: a.titulo, description: a.resumen, category: a.categoria, pais_code: a.pais_code, ciudad: a.ciudad,
+    entidad_convocante: a.entidad_convocante, deadline: finDelDiaEnMadrid(a.fecha_limite), prize: a.dotacion,
+    url_bases: a.url_bases, fuente_dominio: a.fuente_dominio, lote: loteAgente(hoyEnMadrid()),
+  }).select('id').single()
+  if (error?.code === '23505') falla('Posible duplicada: ya existe una convocatoria con las mismas bases.')
+  if (error || !creada) falla(error?.message ?? 'No se pudo crear.')
+  await convocatoria(c, (creada as { id: string }).id, { estado: 'publicado' })
+  return tipo === 'crear_casting' ? 'Casting publicado en Convocatorias.' : 'Convocatoria publicada.'
+}
+
 const convocatoria = (c: Contexto, id: string, cambios: Record<string, unknown>) =>
   escribir(c.sesion.from('calls').update(cambios).eq('id', id).eq('estado', 'pendiente_revision').select('id'))
 
@@ -258,6 +286,8 @@ const EJECUTORES: Record<TipoAccion, (c: Contexto, p: P) => Promise<string>> = {
     await convocatoria(c, p.id, { estado: 'publicado' })
     return 'Convocatoria publicada.'
   },
+  async crear_convocatoria(c, p) { return alta(c, 'crear_convocatoria', p) },
+  async crear_casting(c, p) { return alta(c, 'crear_casting', p) },
   async rechazar_convocatoria(c, p) { await convocatoria(c, p.id, { estado: 'rechazado', motivo_rechazo: p.motivo_rechazo }); return 'Convocatoria rechazada.' },
   async editar_convocatoria(c, p) {
     const a = await leer<Record<string, string | null>>(c, 'calls', 'title, description, category, pais_code, ciudad, deadline', p.id)
