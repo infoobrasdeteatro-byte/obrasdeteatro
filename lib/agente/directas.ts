@@ -7,6 +7,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { actualizarTareaAgente } from '@/lib/tareas/agente'
 import { entero, id, req, texto, uno, type Campos } from './campos'
 import { ESTADOS } from '@/lib/candidatos/catalogo'
+import { esFecha, hoy, RESULTADOS, sumarDias } from '@/lib/radar/radar'
 
 export const PROGRAMAS = ['embajador', 'fundador', 'escuela', 'asociacion', 'suscriptor', 'otro'] as const
 /**
@@ -57,6 +58,21 @@ export const DIRECTAS: Record<string, Directa> = {
     descripcion: `Actualiza un candidato del registro. Estados: ${ESTADOS.join(', ')}. Pon «aprobado» solo cuando Renee lo haya decidido expresamente; aprobar no contacta con nadie.`,
     campos: { id, ...CANDIDATO, estado: uno(ESTADOS) },
     hacer: (s, p) => guardar(s.from('agente_candidatos').update(filaCandidato(p)).eq('id', p.id as string).select('id, nombre, estado').maybeSingle()),
+  },
+  registrar_revision_fuente: {
+    descripcion: 'Apunta que has revisado una fuente del radar: actualiza la última y la próxima revisión. Uso interno: no publica ni contacta con nadie.',
+    campos: { id, resultado: req(uno(RESULTADOS)), resumen: req(texto(1000)), fecha: texto(10, { desc: 'AAAA-MM-DD; por defecto, hoy. No puede ser futura.' }) },
+    hacer: async (s, p) => {
+      const fecha = (p.fecha as string | undefined) ?? hoy()
+      if (!esFecha(fecha)) throw new Error('«fecha» debe tener formato AAAA-MM-DD.')
+      if (fecha > hoy()) throw new Error('«fecha» no puede ser futura.')
+      const { data: f } = await s.from('radar_fuentes').select('frecuencia_dias').eq('id', p.id as string).maybeSingle()
+      if (!f) throw new Error('Fuente no encontrada.')
+      return guardar(s.from('radar_fuentes').update({
+        ultima_revision: fecha, proxima_revision: sumarDias(fecha, (f as { frecuencia_dias: number }).frecuencia_dias),
+        ultimo_resultado: p.resultado, ultimo_resumen: p.resumen,
+      }).eq('id', p.id as string).select('id, nombre, ultima_revision, proxima_revision, ultimo_resultado').maybeSingle())
+    },
   },
   marcar_tarea_hecha: {
     descripcion: 'Marca como resuelta una tarea asignada al agente.',

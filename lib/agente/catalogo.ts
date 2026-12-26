@@ -8,6 +8,7 @@
 
 import { booleano, entero, id, req, texto, uno, type Campos } from './campos'
 import { ESTADOS as ESTADOS_CORREO } from '@/lib/correo/presentacion'
+import { PERMISOS, PRIORIDADES, TIPOS as TIPOS_FUENTE } from '@/lib/radar/radar'
 
 export type Accion = {
   seccion: string
@@ -58,6 +59,14 @@ const CAMPOS_COLABORADOR: Campos = {
 const CAMPOS_PROGRAMA: Campos = {
   nombre: texto(120), descripcion: texto(600), pais_code: texto(2), url_web: texto(500), imagen_url: texto(500),
   colaborador_id: texto(36), youtube: texto(200), filtro_titulo: texto(120), rss_url: texto(500), spotify_url: texto(500),
+}
+
+/** Campos de una fuente del radar (lib/radar/radar.ts valida URL, país y frecuencia). */
+const CAMPOS_FUENTE: Campos = {
+  nombre: texto(160), tipo: uno(TIPOS_FUENTE), pais_code: texto(2, { desc: 'Código ISO de uno de los 20 países del ámbito.' }), ciudad: texto(100),
+  url_oficial: texto(2000, { desc: 'https://…' }), url_revision: texto(2000, { desc: 'https://… página concreta que revisar (opcional).' }),
+  canal_contacto: texto(60), contacto_publico: texto(320), permiso: uno(PERMISOS), frecuencia_dias: entero(1, 365),
+  prioridad: uno(PRIORIDADES), activa: booleano, notas: texto(4000),
 }
 
 const COL_NOTICIA = 'titular, resumen, estado, pais_code, url_original'
@@ -206,6 +215,19 @@ export const ACCIONES = {
       descripcion: req(texto(600, { desc: 'Resumen breve con palabras propias.' })),
       categoria: req(uno(['festival', 'premio', 'residencia', 'beca', 'ayuda'])), dotacion: texto(200),
     },
+  },
+
+  // ── Fuentes y radar ───────────────────────────────────────────────────────
+  crear_fuente_radar: {
+    seccion: 'Fuentes y radar', titulo: 'Añadir una fuente al radar',
+    campos: {
+      ...CAMPOS_FUENTE, nombre: req(CAMPOS_FUENTE.nombre), tipo: req(CAMPOS_FUENTE.tipo), pais_code: req(CAMPOS_FUENTE.pais_code),
+      url_oficial: req(CAMPOS_FUENTE.url_oficial), frecuencia_dias: req(CAMPOS_FUENTE.frecuencia_dias),
+    },
+  },
+  editar_fuente_radar: {
+    seccion: 'Fuentes y radar', titulo: 'Cambiar una fuente del radar',
+    campos: { id, ...CAMPOS_FUENTE }, objetivo: obj('radar_fuentes', 'nombre, tipo, pais_code, url_oficial, permiso, frecuencia_dias, activa'),
   },
 
   // ── Cartelera ─────────────────────────────────────────────────────────────

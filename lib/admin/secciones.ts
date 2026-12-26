@@ -56,6 +56,7 @@ export const GRUPOS_SECCIONES: GrupoSecciones[] = [
     secciones: [
       { href: '/admin/tareas', titulo: 'Tareas', descripcion: 'Lo que hay que hacer y quién lo hace', colas: ['tareas'] },
       { href: '/admin/candidatos', titulo: 'Candidatos', descripcion: 'Captación: los que propone Muse', soloAdmin: true, colas: ['candidatos'] },
+      { href: '/admin/radar', titulo: 'Fuentes y radar', descripcion: 'Las fuentes que revisa Muse', soloAdmin: true },
     ],
   },
   {
