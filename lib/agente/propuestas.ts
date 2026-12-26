@@ -10,6 +10,7 @@ import { preinvitacion, type Canal, type Distintivo } from '@/lib/admin/preinvit
 import { accion, type TipoAccion } from './catalogo'
 import { validarCampos } from './campos'
 import { asuntoRespuesta, conFirma, emailDestino } from './correo'
+import { buscarDuplicada, validarAlta } from './altas'
 
 export const MAX_PENDIENTES = 200
 export const MAX_MOTIVO = 2000
@@ -42,6 +43,14 @@ async function preparar(tipo: TipoAccion, d: Datos, s: SupabaseClient): Promise<
     case 'enviar_recordatorios': {
       const { pendientes } = await cargarPendientesConfirmar(s)
       return pendientes.length ? { datos: { esperados: pendientes.length } } : { error: 'No queda nadie pendiente.' }
+    }
+    case 'crear_convocatoria':
+    case 'crear_casting': {
+      const v = validarAlta(tipo, d)
+      if (!v.ok) return { error: v.error }
+      const duplicada = await buscarDuplicada(s, v.convocatoria)
+      if (duplicada) return { error: duplicada }
+      return { datos: { ...d, url_bases: v.convocatoria.url_bases, pais_code: v.convocatoria.pais_code } }
     }
     default:
       return { datos: d }

@@ -128,13 +128,55 @@ function argumentos(campos: Campos) {
       : c.opciones ? c.opciones[0] : c.uuid ? U : ['destinatario', 'contacto', 'email'].includes(k) ? 'ana@teatro.es' : 'texto'.slice(0, c.max ?? 5)]))
 }
 
+/** Datos válidos para las altas de convocatoria y casting (la fecha, siempre futura). */
+const ALTA: Partial<Record<TipoAccion, Record<string, string>>> = {
+  crear_convocatoria: { titulo: 'Residencias 2027', entidad_convocante: 'Matucana 100', pais_code: 'CL', fecha_limite: '2099-01-15', url_bases: 'https://m100.cl/bases', descripcion: 'Residencias para compañías.', categoria: 'residencia' },
+  crear_casting: { titulo: 'Audición musical', compania: 'Productora X', pais_code: 'ES', fecha_limite: '2099-01-15', url_bases: 'https://px.es/casting', descripcion: 'Se buscan intérpretes.' },
+}
+
+describe('altas de convocatorias y castings', () => {
+  it.each([
+    ['sin fecha límite', { fecha_limite: undefined }, 'fecha_limite'],
+    ['con la fecha ya pasada', { fecha_limite: '2020-01-01' }, 'ya ha pasado'],
+    ['sin bases https', { url_bases: 'http://m100.cl/bases' }, 'url_bases'],
+    ['fuera de los 20 países', { pais_code: 'FR' }, 'pais_code'],
+  ])('rechaza la propuesta %s y no guarda nada', async (_n, cambio, texto) => {
+    const b = base()
+    const args = { ...ALTA.crear_convocatoria, ...cambio, motivo: 'abierta' } as Record<string, unknown>
+    for (const k of Object.keys(args)) if (args[k] === undefined) delete args[k]
+    const r = await llamarHerramienta(b.cliente, PREFIJO_PROPUESTA + 'crear_convocatoria', args)
+    expect(r?.isError).toBe(true)
+    expect(r?.content[0].text).toContain(texto)
+    expect(b.escrituras()).toEqual([])
+  })
+
+  it('avisa de posible duplicada si ya existe una con el mismo título y entidad', async () => {
+    const b = baseFalsa((op: Operacion) => {
+      if (op.tabla === 'agente_llaves' && op.accion === 'select') {
+        const buscada = op.filtros.find(f => f[1] === 'hash')?.[2]
+        return { data: buscada === hashLlave(llave) ? VIGENTE : null }
+      }
+      if (op.tabla === 'agente_registro' && op.accion === 'insert') return { data: { id: 1 } }
+      if (op.tabla === 'agente_registro' && op.accion === 'select') return { count: 1 }
+      if (op.tabla === 'calls' && !op.unica) return { data: [{ id: U, title: 'residencias 2027', estado: 'publicado' }] }
+      return undefined
+    })
+    const r = await llamarHerramienta(b.cliente, PREFIJO_PROPUESTA + 'crear_convocatoria', { ...ALTA.crear_convocatoria, motivo: 'abierta' })
+    expect(r?.isError).toBe(true)
+    expect(r?.content[0].text).toContain('Posible duplicada')
+    expect(b.escrituras().filter(x => x.tabla === 'agente_propuestas')).toEqual([])
+  })
+})
+
 describe('propuestas', () => {
   it.each(Object.keys(ACCIONES) as TipoAccion[])('%s no ejecuta nada: solo deja una fila pendiente', async tipo => {
     const b = base()
-    const args = { ...argumentos(ACCIONES[tipo].campos), ...(tipo === 'preinvitacion' ? { contacto: 'ana@teatro.es', canal: 'correo' } : {}), motivo: 'porque sí' }
+    const args = { ...argumentos(ACCIONES[tipo].campos), ...(tipo === 'preinvitacion' ? { contacto: 'ana@teatro.es', canal: 'correo' } : {}), ...(ALTA[tipo] ?? {}), motivo: 'porque sí' }
     const r = await llamarHerramienta(b.cliente, PREFIJO_PROPUESTA + tipo, args)
     expect(r?.isError, r?.content[0].text).toBeUndefined()
-    expect(b.escrituras().map(x => `${x.accion} ${x.tabla}`)).toEqual(['insert agente_propuestas'])
+    // Las altas consultan la normalización de URL (una lectura por rpc) para buscar duplicadas.
+    const lectura = (x: Operacion) => ALTA[tipo] !== undefined && x.accion === 'rpc' && x.tabla === 'noticias_normalizar_url'
+    expect(b.escrituras().filter(x => !lectura(x)).map(x => `${x.accion} ${x.tabla}`)).toEqual(['insert agente_propuestas'])
     // Ni el estado lo elige el agente.
     expect(b.escrituras()[0].valores).not.toHaveProperty('estado')
     expect(red).not.toHaveBeenCalled()
