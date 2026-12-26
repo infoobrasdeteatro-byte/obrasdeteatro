@@ -11,6 +11,7 @@ import { accion, type TipoAccion } from './catalogo'
 import { validarCampos } from './campos'
 import { asuntoRespuesta, conFirma, emailDestino } from './correo'
 import { buscarDuplicada, validarAlta } from './altas'
+import { buscarDuplicadaFuente, validarFuente } from '@/lib/radar/radar'
 
 export const MAX_PENDIENTES = 200
 export const MAX_MOTIVO = 2000
@@ -51,6 +52,25 @@ async function preparar(tipo: TipoAccion, d: Datos, s: SupabaseClient): Promise<
       const duplicada = await buscarDuplicada(s, v.convocatoria)
       if (duplicada) return { error: duplicada }
       return { datos: { ...d, url_bases: v.convocatoria.url_bases, pais_code: v.convocatoria.pais_code } }
+    }
+    case 'crear_fuente_radar': {
+      const v = validarFuente(d)
+      if ('error' in v) return v
+      const duplicada = await buscarDuplicadaFuente(s, v.datos.url_oficial as string, v.datos.tipo as string)
+      return duplicada ? { error: duplicada } : { datos: v.datos }
+    }
+    case 'editar_fuente_radar': {
+      if (Object.keys(d).filter(k => k !== 'id').length === 0) return { error: 'No hay ningún cambio que proponer.' }
+      const v = validarFuente(d, true)
+      if ('error' in v) return v
+      if (d.url_oficial !== undefined || d.tipo !== undefined) {
+        const { data } = await s.from('radar_fuentes').select('tipo, url_oficial').eq('id', d.id as string).maybeSingle()
+        const actual = data as { tipo: string; url_oficial: string } | null
+        if (!actual) return { error: 'Fuente no encontrada.' }
+        const duplicada = await buscarDuplicadaFuente(s, (v.datos.url_oficial ?? actual.url_oficial) as string, (v.datos.tipo ?? actual.tipo) as string, { excluirFuente: d.id as string })
+        if (duplicada) return { error: duplicada }
+      }
+      return { datos: v.datos }
     }
     default:
       return { datos: d }

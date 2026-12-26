@@ -3725,3 +3725,24 @@ a.elenco-opcion:hover { border-color: var(--black); }
   .cand-tarjetas { display: flex; }
   .cand-tabla-marco { display: none; }
 }
+
+/* ── Fuentes y radar (/admin/radar) ── */
+.radar-filtros { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 16px; }
+.radar-check { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); padding-bottom: 10px; }
+.radar-filtrar { width: auto; padding: 9px 18px; font-size: 13px; }
+.radar-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+.radar-tarjeta { padding: 14px 16px; word-break: normal; overflow-wrap: break-word; }
+.radar-vencida { border-left: 4px solid var(--red, #c8001a); }
+.radar-inactiva { opacity: 0.65; }
+.radar-cabeza { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.radar-nombre { font-size: 16px; font-weight: 600; color: var(--text); text-decoration: none; line-height: 1.3; }
+.radar-aviso { font-size: 11px; font-weight: 600; color: #fff; background: var(--red, #c8001a); border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
+.radar-etiquetas { margin: 8px 0 0 0; }
+.radar-sin-contacto { background: #fff4d6; color: #7a4b00; }
+.radar-dato { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.radar-resumen { margin: 6px 0 0; font-size: 13px; color: var(--muted); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.radar-enlace { display: inline-block; margin-top: 8px; font-size: 13px; }
+@media (max-width: 767px) {
+  .radar-lista { grid-template-columns: 1fr; }
+  .radar-filtros .ds-form-group { flex: 1 1 140px; }
+}

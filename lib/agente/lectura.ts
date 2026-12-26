@@ -18,6 +18,7 @@ import { construirPanel, type ColegaBD, type FundadorBD } from '@/lib/elenco/adm
 import type { Suscripcion } from '@/lib/elenco/origen-plan'
 import { construirPanelEmbajadores, type ColegaEmbajadorBD, type EmbajadorBD } from '@/lib/embajadores/admin'
 import { entero, id, req, texto, uno, type Campos } from './campos'
+import { COLUMNAS as COLUMNAS_FUENTE, PERMISOS, TIPOS as TIPOS_FUENTE, hoy, ordenarFuentes, type Fuente } from '@/lib/radar/radar'
 
 export type Lectura = {
   descripcion: string
@@ -329,6 +330,28 @@ export const LECTURAS: Record<string, Lectura> = {
         .eq('tipo_accion', 'preinvitacion').order('creada_at', { ascending: false }).limit(100)
       fallo(error)
       return { plantillas, propuestas: data }
+    },
+  },
+  listar_fuentes_radar: {
+    descripcion: 'Fuentes del radar (convocatorias, castings, festivales y noticias), ordenadas por próxima revisión y prioridad.',
+    externo: false,
+    campos: {
+      id: { tipo: 'texto', uuid: true }, buscar: texto(100), tipo: uno(TIPOS_FUENTE), pais_code: texto(2), permiso: uno(PERMISOS),
+      activa: { tipo: 'booleano' }, solo_vencidas: { tipo: 'booleano', desc: 'Solo las activas con la próxima revisión hoy o antes.' }, ...paginacion,
+    },
+    async leer(s, p) {
+      let q = s.from('radar_fuentes').select(COLUMNAS_FUENTE, { count: 'exact' })
+        .order('proxima_revision', { ascending: true }).order('id')
+      if (p.id) q = q.eq('id', p.id as string)
+      if (p.buscar) q = q.ilike('nombre', `%${literalLike(p.buscar as string)}%`)
+      if (p.tipo) q = q.eq('tipo', p.tipo as string)
+      if (p.pais_code) q = q.eq('pais_code', String(p.pais_code).toUpperCase())
+      if (p.permiso) q = q.eq('permiso', p.permiso as string)
+      if (typeof p.activa === 'boolean') q = q.eq('activa', p.activa)
+      if (p.solo_vencidas) q = q.eq('activa', true).lte('proxima_revision', hoy())
+      const { data, error, count } = await q.range(...rango(p))
+      fallo(error)
+      return { total: count, filas: ordenarFuentes((data ?? []) as unknown as Fuente[]) }
     },
   },
   listar_candidatos: listado({

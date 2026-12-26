@@ -17,6 +17,7 @@ import { COLUMNAS_ADMIN, filaDeFormulario as filaEspacio, redesParaFormulario, v
 import { filaPrograma, PROGRAMA_VACIO, validarPrograma, type CamposPrograma } from '@/lib/mediateca/programa-form'
 import { MAX_RESUMEN } from '@/lib/noticias/importacion'
 import { buscarDuplicada, loteAgente, validarAlta, type TipoAlta } from '@/lib/agente/altas'
+import { buscarDuplicadaFuente, validarFuente } from '@/lib/radar/radar'
 import { finDelDiaEnMadrid, hoyEnMadrid } from '@/lib/convocatorias/importacion'
 import { cambiosDeEdicion as cambiosNoticia, validarEdicion as validarNoticia } from '../noticias/edicion'
 import { cambiosDeEdicion as cambiosCall, fechaEnMadrid, plazoPorConfirmar, validarEdicion as validarCall } from '../convocatorias/edicion'
@@ -184,6 +185,36 @@ async function alta(c: Contexto, tipo: TipoAlta, p: P): Promise<string> {
   return tipo === 'crear_casting' ? 'Casting publicado en Convocatorias.' : 'Convocatoria publicada.'
 }
 
+/** Fuentes del radar: se vuelve a validar al aprobar y se escribe con la clave de servicio (tabla solo de servidor). */
+async function fuenteRadar(c: Contexto, p: P, edicion: boolean): Promise<string> {
+  const v = validarFuente(p, edicion)
+  if ('error' in v) falla(v.error)
+  const datos = (v as { datos: P }).datos
+  let tipo = datos.tipo as string | undefined, url = datos.url_oficial as string | undefined
+  if (edicion && (tipo === undefined || url === undefined)) {
+    const actual = await leerServicio<{ tipo: string; url_oficial: string }>(c, 'radar_fuentes', 'tipo, url_oficial', p.id)
+    tipo ??= actual.tipo; url ??= actual.url_oficial
+  }
+  const duplicada = await buscarDuplicadaFuente(c.servicio, url as string, tipo as string, { excluirFuente: edicion ? p.id : undefined, excluirPropuesta: c.propuestaId })
+  if (duplicada) falla(duplicada)
+  const fila = Object.fromEntries(Object.entries(datos).filter(([k]) => k !== 'id').map(([k, x]) => [k, x === '' ? null : x]))
+  const q = edicion
+    ? c.servicio.from('radar_fuentes').update(fila).eq('id', p.id).select('id').maybeSingle()
+    : c.servicio.from('radar_fuentes').insert(fila).select('id').single()
+  const { data, error } = await q
+  if (error?.code === '23505') falla('Posible duplicada: ya existe una fuente con la misma URL oficial y el mismo tipo.')
+  if (error || !data) falla(error?.message ?? 'La fuente ya no existe.')
+  const id = (data as { id: string }).id
+  return edicion ? `Fuente actualizada (id ${id}).` : `Fuente creada (id ${id}).`
+}
+
+async function leerServicio<T>(c: Contexto, tabla: string, columnas: string, id: string): Promise<T> {
+  const { data, error } = await c.servicio.from(tabla).select(columnas).eq('id', id).maybeSingle()
+  if (error) falla(error.message)
+  if (!data) falla('El elemento ya no existe.')
+  return data as T
+}
+
 const convocatoria = (c: Contexto, id: string, cambios: Record<string, unknown>) =>
   escribir(c.sesion.from('calls').update(cambios).eq('id', id).eq('estado', 'pendiente_revision').select('id'))
 
@@ -286,6 +317,8 @@ const EJECUTORES: Record<TipoAccion, (c: Contexto, p: P) => Promise<string>> = {
     await convocatoria(c, p.id, { estado: 'publicado' })
     return 'Convocatoria publicada.'
   },
+  async crear_fuente_radar(c, p) { return fuenteRadar(c, p, false) },
+  async editar_fuente_radar(c, p) { return fuenteRadar(c, p, true) },
   async crear_convocatoria(c, p) { return alta(c, 'crear_convocatoria', p) },
   async crear_casting(c, p) { return alta(c, 'crear_casting', p) },
   async rechazar_convocatoria(c, p) { await convocatoria(c, p.id, { estado: 'rechazado', motivo_rechazo: p.motivo_rechazo }); return 'Convocatoria rechazada.' },

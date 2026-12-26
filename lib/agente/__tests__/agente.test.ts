@@ -132,7 +132,67 @@ function argumentos(campos: Campos) {
 const ALTA: Partial<Record<TipoAccion, Record<string, string>>> = {
   crear_convocatoria: { titulo: 'Residencias 2027', entidad_convocante: 'Matucana 100', pais_code: 'CL', fecha_limite: '2099-01-15', url_bases: 'https://m100.cl/bases', descripcion: 'Residencias para compañías.', categoria: 'residencia' },
   crear_casting: { titulo: 'Audición musical', compania: 'Productora X', pais_code: 'ES', fecha_limite: '2099-01-15', url_bases: 'https://px.es/casting', descripcion: 'Se buscan intérpretes.' },
+  crear_fuente_radar: { nombre: 'Fuente de prueba', tipo: 'convocatoria', pais_code: 'CL', url_oficial: 'https://fuente.cl' },
+  editar_fuente_radar: { notas: 'Revisar los lunes' },
 }
+const FUENTE = { nombre: 'Fuente de prueba', tipo: 'convocatoria', pais_code: 'CL', url_oficial: 'https://fuente.cl', frecuencia_dias: 7 }
+
+describe('fuentes y radar', () => {
+  it('rechaza una URL sin https con un error claro y no guarda nada', async () => {
+    const b = base()
+    const r = await llamarHerramienta(b.cliente, PREFIJO_PROPUESTA + 'crear_fuente_radar', { ...FUENTE, url_oficial: 'http://fuente.cl', motivo: 'nueva' })
+    expect(r?.isError).toBe(true)
+    expect(r?.content[0].text).toContain('https://')
+    expect(b.escrituras().filter(x => x.tabla === 'agente_propuestas')).toEqual([])
+  })
+
+  it('avisa de posible duplicada si ya existe la misma URL con el mismo tipo', async () => {
+    const b = baseFalsa((op: Operacion) => {
+      if (op.tabla === 'agente_llaves' && op.accion === 'select') {
+        const buscada = op.filtros.find(f => f[1] === 'hash')?.[2]
+        return { data: buscada === hashLlave(llave) ? VIGENTE : null }
+      }
+      if (op.tabla === 'agente_registro' && op.accion === 'insert') return { data: { id: 1 } }
+      if (op.tabla === 'agente_registro' && op.accion === 'select') return { count: 1 }
+      if (op.tabla === 'radar_fuentes' && op.unica) {
+        expect(op.filtros).toContainEqual(['eq', 'url_clave', 'fuente.cl'])
+        return { data: { id: U, nombre: 'Fuente existente' } }
+      }
+      return undefined
+    })
+    const r = await llamarHerramienta(b.cliente, PREFIJO_PROPUESTA + 'crear_fuente_radar', { ...FUENTE, url_oficial: 'https://www.fuente.cl/', motivo: 'nueva' })
+    expect(r?.isError).toBe(true)
+    expect(r?.content[0].text).toContain('Posible duplicada')
+    expect(b.escrituras().filter(x => x.tabla === 'agente_propuestas')).toEqual([])
+  })
+
+  it('registrar una revisión actualiza última, próxima y resultado, sin tocar nada más', async () => {
+    const b = baseFalsa((op: Operacion) => {
+      if (op.tabla === 'agente_llaves' && op.accion === 'select') {
+        const buscada = op.filtros.find(f => f[1] === 'hash')?.[2]
+        return { data: buscada === hashLlave(llave) ? VIGENTE : null }
+      }
+      if (op.tabla === 'agente_registro' && op.accion === 'insert') return { data: { id: 1 } }
+      if (op.tabla === 'agente_registro' && op.accion === 'select') return { count: 1 }
+      if (op.tabla === 'radar_fuentes' && op.accion === 'select') return { data: { frecuencia_dias: 7 } }
+      if (op.tabla === 'radar_fuentes' && op.accion === 'update') return { data: { id: U } }
+      return undefined
+    })
+    const r = await llamarHerramienta(b.cliente, 'registrar_revision_fuente', { id: U, resultado: 'sin_novedades', resumen: 'Nada nuevo', fecha: '2026-12-20' })
+    expect(r?.isError).toBeFalsy()
+    expect(b.escrituras().filter(x => x.tabla !== 'agente_registro')).toMatchObject([{
+      tabla: 'radar_fuentes', accion: 'update',
+      valores: { ultima_revision: '2026-12-20', proxima_revision: '2026-12-27', ultimo_resultado: 'sin_novedades', ultimo_resumen: 'Nada nuevo' },
+    }])
+  })
+
+  it('una revisión no admite fechas futuras', async () => {
+    const b = base()
+    const r = await llamarHerramienta(b.cliente, 'registrar_revision_fuente', { id: U, resultado: 'novedades', resumen: 'x', fecha: '2999-01-01' })
+    expect(r?.isError).toBe(true)
+    expect(b.escrituras().filter(x => x.tabla === 'radar_fuentes')).toEqual([])
+  })
+})
 
 describe('altas de convocatorias y castings', () => {
   it.each([
