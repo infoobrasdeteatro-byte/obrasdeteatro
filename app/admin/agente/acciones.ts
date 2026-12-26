@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { leerAcceso } from '@/lib/admin/acceso'
 import { generarLlave } from '@/lib/agente/llaves'
+import { esTipoAccion } from '@/lib/agente/catalogo'
 import { ejecutarAccion } from './ejecutar'
 
 /**
@@ -37,6 +38,14 @@ export async function aprobarPropuesta(id: string, payload?: Record<string, unkn
   const a = await sesionAdmin()
   if (!a) return NO_ADMIN
   const s = servicio()
+  // Si esta versión del panel no conoce la acción (una pantalla abierta antes
+  // de publicar una versión nueva sigue llamando a la anterior), no se toca la
+  // propuesta: sigue pendiente y basta con recargar y volver a aprobar.
+  const { data: previa } = await s.from('agente_propuestas').select('tipo_accion').eq('id', id).eq('estado', 'pendiente').maybeSingle()
+  const tipoPrevio = (previa as { tipo_accion: string } | null)?.tipo_accion
+  if (tipoPrevio && !esTipoAccion(tipoPrevio)) {
+    return { ok: false, texto: 'Esta pantalla es de una versión anterior del panel y no reconoce esta acción. Recarga la página y vuelve a aprobarla; la propuesta sigue pendiente.' }
+  }
   // Se reclama antes de ejecutar: dos pulsaciones no la ejecutan dos veces.
   const { data, error } = await s.from('agente_propuestas')
     .update({ estado: 'aprobada', resuelta_por: a.adminId, resuelta_at: new Date().toISOString() })
