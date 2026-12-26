@@ -174,3 +174,59 @@ describe('con administración', () => {
     })
   })
 })
+
+describe('fuentes y radar al aprobar', () => {
+  const FUENTE = { nombre: 'Fuente de prueba radar', tipo: 'convocatoria', pais_code: 'CL', prioridad: 'media', url_oficial: 'https://www.matucana100.cl', frecuencia_dias: 7 }
+
+  function montarRadar(propuesta: { tipo_accion: string; payload: Record<string, unknown> }, previa?: string) {
+    estado.sesion = baseFalsa((op: Operacion) => (op.tabla === 'profile_roles' ? { data: [{ role: 'admin' }] } : undefined))
+    estado.servicio = baseFalsa((op: Operacion) => {
+      if (op.tabla === 'agente_propuestas' && op.accion === 'select' && op.unica) return { data: { tipo_accion: previa ?? propuesta.tipo_accion } }
+      if (op.tabla === 'agente_propuestas' && op.accion === 'select') return { data: [] }
+      if (op.tabla === 'agente_propuestas' && op.accion === 'update') return { data: [{ ...propuesta }] }
+      if (op.tabla === 'radar_fuentes' && op.accion === 'select' && op.filtros.some(f => f[1] === 'id')) return { data: { tipo: 'convocatoria', url_oficial: FUENTE.url_oficial } }
+      if (op.tabla === 'radar_fuentes' && op.accion === 'select') return { data: null }
+      if (op.tabla === 'radar_fuentes' && (op.accion === 'insert' || op.accion === 'update')) return { data: { id: U } }
+      return undefined
+    })
+  }
+
+  it('crear_fuente_radar: al aprobar crea la fuente y la propuesta queda ejecutada con el id', async () => {
+    montarRadar({ tipo_accion: 'crear_fuente_radar', payload: FUENTE })
+    const r = await aprobarPropuesta(U)
+    expect(r).toEqual({ ok: true, texto: `Fuente creada (id ${U}).` })
+    expect(estado.servicio.escrituras()).toMatchObject([
+      { tabla: 'agente_propuestas', valores: { estado: 'aprobada' } },
+      { tabla: 'radar_fuentes', accion: 'insert', valores: { nombre: 'Fuente de prueba radar', url_oficial: 'https://www.matucana100.cl' } },
+      { tabla: 'agente_propuestas', valores: { estado: 'ejecutada', resultado: `Fuente creada (id ${U}).` } },
+    ])
+  })
+
+  it('editar_fuente_radar: al aprobar aplica el cambio y queda ejecutada', async () => {
+    montarRadar({ tipo_accion: 'editar_fuente_radar', payload: { id: U, notas: 'Revisar los lunes', frecuencia_dias: 3 } })
+    const r = await aprobarPropuesta(U)
+    expect(r).toEqual({ ok: true, texto: `Fuente actualizada (id ${U}).` })
+    expect(estado.servicio.escrituras()).toMatchObject([
+      { tabla: 'agente_propuestas', valores: { estado: 'aprobada' } },
+      { tabla: 'radar_fuentes', accion: 'update', valores: { notas: 'Revisar los lunes', frecuencia_dias: 3 } },
+      { tabla: 'agente_propuestas', valores: { estado: 'ejecutada' } },
+    ])
+  })
+
+  it('al aprobar se vuelve a validar: una URL http falla con el motivo real', async () => {
+    montarRadar({ tipo_accion: 'crear_fuente_radar', payload: { ...FUENTE, url_oficial: 'http://www.matucana100.cl' } })
+    const r = await aprobarPropuesta(U)
+    expect(r.ok).toBe(false)
+    expect(r.texto).toContain('https://')
+    expect(estado.servicio.escrituras().filter(x => x.tabla === 'radar_fuentes')).toEqual([])
+    expect(estado.servicio.escrituras().at(-1)?.valores).toMatchObject({ estado: 'fallida' })
+  })
+
+  it('una acción que esta versión del panel no conoce no se marca fallida: sigue pendiente', async () => {
+    montarRadar({ tipo_accion: 'accion_de_una_version_nueva', payload: {} })
+    const r = await aprobarPropuesta(U)
+    expect(r.ok).toBe(false)
+    expect(r.texto).toContain('Recarga la página')
+    expect(todas()).toEqual([])
+  })
+})
