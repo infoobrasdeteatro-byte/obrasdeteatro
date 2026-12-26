@@ -3746,3 +3746,6 @@ a.elenco-opcion:hover { border-color: var(--black); }
   .radar-lista { grid-template-columns: 1fr; }
   .radar-filtros .ds-form-group { flex: 1 1 140px; }
 }
+
+/* ── Aviso de versión nueva del panel ── */
+.aviso-version { position: sticky; top: 8px; z-index: 50; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: space-between; margin-bottom: 14px; }
