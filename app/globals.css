@@ -3758,3 +3758,6 @@ a.elenco-opcion:hover { border-color: var(--black); }
 .rs-sin-medio { color: #bbb; font-size: 12px; }
 .rs-medidas { font-family: var(--mono); font-size: 11px; color: var(--muted); margin: 6px 0 0; }
 .rs-cuadricula { flex: 0 0 auto; }
+/* Vista previa de redes y LinkedIn: el icono real en lugar de las iniciales. */
+.li-vista-avatar--icono { background: #fff; border: 1px solid var(--border); border-radius: 50%; overflow: hidden; }
+.li-vista-avatar--icono img { width: 70%; height: auto; object-fit: contain; }

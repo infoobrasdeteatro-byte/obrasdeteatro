@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import {
   ETIQUETA_ESTADO, FORMATOS_DE, MAX_ALT, MAX_TEXTO, NOMBRE_FORMATO, NOMBRE_RED, PREFIJO_SIN_CONFIRMAR, REDES, REVISABLES,
@@ -285,7 +286,7 @@ function Vista({ b, onMedidas }: { b: Borrador; onMedidas: (m: Medidas) => void 
   if (red === 'threads' || red === 'whatsapp' || red === 'x') {
     return (
       <div className="li-vista" aria-label={`Vista previa en ${NOMBRE_RED[red]}`}>
-        <div className="li-vista-autor"><span className="li-vista-avatar" aria-hidden>OT</span><div><div className="li-vista-nombre">{red === 'threads' ? 'obrasdeteatro_' : 'ObrasDeTeatro®'}</div><div className="li-vista-sub">{NOMBRE_RED[red]}</div></div></div>
+        <div className="li-vista-autor"><span className="li-vista-avatar li-vista-avatar--icono" aria-hidden><Image src="/icono-obrasdeteatro.svg" alt="" width={34} height={34} /></span><div><div className="li-vista-nombre">{red === 'threads' ? 'obrasdeteatro_' : 'ObrasDeTeatro®'}</div><div className="li-vista-sub">{NOMBRE_RED[red]}</div></div></div>
         <div className="li-vista-texto">{b.texto}</div>
         {medio && <div className="rs-marco" style={{ aspectRatio: r ? String(r) : '1' }}>{medio}</div>}
       </div>
@@ -296,7 +297,7 @@ function Vista({ b, onMedidas }: { b: Borrador; onMedidas: (m: Medidas) => void 
   return (
     <div className="rs-vistas">
       <div className="li-vista" aria-label={`Vista previa en ${NOMBRE_RED[red]}`}>
-        <div className="li-vista-autor"><span className="li-vista-avatar" aria-hidden>OT</span><div><div className="li-vista-nombre">{red === 'instagram' ? 'obrasdeteatro_' : 'ObrasDeTeatro®'}</div><div className="li-vista-sub">{NOMBRE_RED[red]} · {formato === 'reel' ? 'Reel' : 'Publicación'}</div></div></div>
+        <div className="li-vista-autor"><span className="li-vista-avatar li-vista-avatar--icono" aria-hidden><Image src="/icono-obrasdeteatro.svg" alt="" width={34} height={34} /></span><div><div className="li-vista-nombre">{red === 'instagram' ? 'obrasdeteatro_' : 'ObrasDeTeatro®'}</div><div className="li-vista-sub">{NOMBRE_RED[red]} · {formato === 'reel' ? 'Reel' : 'Publicación'}</div></div></div>
         {red === 'facebook' && <div className="li-vista-texto">{b.texto}</div>}
         <div className="rs-marco" style={{ aspectRatio: String(ratioFeed) }}>{medio ?? <span className="rs-sin-medio">Sin {formato === 'reel' ? 'vídeo' : 'imagen'}</span>}</div>
         {red === 'instagram' && <div className="li-vista-texto"><strong>obrasdeteatro_</strong> {corto}</div>}
