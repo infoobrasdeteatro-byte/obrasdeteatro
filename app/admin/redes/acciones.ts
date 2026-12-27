@@ -71,7 +71,7 @@ export async function aprobarYPublicar(id: string, b: Borrador, confirmaNoDuplic
   return r
 }
 
-/** Threads y WhatsApp: aprobada = lista para copiar y publicar a mano. */
+/** Threads, WhatsApp y X: aprobada = lista para copiar y publicar a mano. */
 export async function aprobarManual(id: string, b: Borrador): Promise<Respuesta> {
   const quien = await admin()
   if (!quien) return NO_ADMIN

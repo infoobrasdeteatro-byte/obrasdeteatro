@@ -15,11 +15,12 @@ type Medidas = { ancho: number; alto: number } | 'error' | null
 const ENLACE_MANUAL: Partial<Record<Red, { texto: string; url: string }>> = {
   threads: { texto: 'Abrir Threads', url: 'https://www.threads.net/' },
   whatsapp: { texto: 'Abrir el canal de WhatsApp', url: 'https://whatsapp.com/channel/0029Vb7MPOW4inokd0zlx92W' },
+  x: { texto: 'Abrir X', url: 'https://x.com/compose/post' },
 }
 
 const GRUPOS: { titulo: string; estados: Publicacion['estado'][]; vacio: string }[] = [
   { titulo: 'Por revisar', estados: ['pendiente', 'error', 'publicando'], vacio: 'No hay borradores por revisar.' },
-  { titulo: 'Listas para publicar a mano', estados: ['aprobada'], vacio: 'Nada pendiente de publicar a mano en Threads o WhatsApp.' },
+  { titulo: 'Listas para publicar a mano', estados: ['aprobada'], vacio: 'Nada pendiente de publicar a mano en Threads, WhatsApp o X.' },
   { titulo: 'Historial', estados: ['publicada', 'descartada'], vacio: 'Todavía no se ha publicado nada.' },
 ]
 
@@ -281,7 +282,7 @@ function Vista({ b, onMedidas }: { b: Borrador; onMedidas: (m: Medidas) => void 
           onLoad={e => medir({ ancho: e.currentTarget.naturalWidth, alto: e.currentTarget.naturalHeight })} onError={() => medir('error')} />
       : null
 
-  if (red === 'threads' || red === 'whatsapp') {
+  if (red === 'threads' || red === 'whatsapp' || red === 'x') {
     return (
       <div className="li-vista" aria-label={`Vista previa en ${NOMBRE_RED[red]}`}>
         <div className="li-vista-autor"><span className="li-vista-avatar" aria-hidden>OT</span><div><div className="li-vista-nombre">{red === 'threads' ? 'obrasdeteatro_' : 'ObrasDeTeatro®'}</div><div className="li-vista-sub">{NOMBRE_RED[red]}</div></div></div>

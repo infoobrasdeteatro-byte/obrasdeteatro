@@ -334,7 +334,7 @@ export const LECTURAS: Record<string, Lectura> = {
     },
   },
   listar_publicaciones_red: {
-    descripcion: 'Borradores y publicaciones de Instagram, Facebook, Threads y WhatsApp (los más recientes primero), con su estado y el enlace final si ya se publicaron.',
+    descripcion: 'Borradores y publicaciones de Instagram, Facebook, Threads, WhatsApp y X (los más recientes primero), con su estado y el enlace final si ya se publicaron.',
     externo: false,
     campos: { id: { tipo: 'texto', uuid: true }, red: uno(REDES_RED), estado: uno(ESTADOS_RED), ...paginacion },
     async leer(s, p) {

@@ -1,10 +1,10 @@
 /**
- * Redes sociales de ObrasDeTeatro® (Instagram, Facebook, Threads, WhatsApp):
+ * Redes sociales de ObrasDeTeatro® (Instagram, Facebook, Threads, WhatsApp, X):
  * reglas comunes al panel, al agente y a la publicación. Sin dependencias de
  * servidor: también lo usa la pantalla para la vista previa.
  */
 
-export const REDES = ['instagram', 'facebook', 'threads', 'whatsapp'] as const
+export const REDES = ['instagram', 'facebook', 'threads', 'whatsapp', 'x'] as const
 export type Red = (typeof REDES)[number]
 export const FORMATOS = ['imagen', 'reel', 'texto'] as const
 export type Formato = (typeof FORMATOS)[number]
@@ -15,13 +15,13 @@ export type Estado = (typeof ESTADOS)[number]
 export const AUTOMATICAS: ReadonlySet<Red> = new Set(['instagram', 'facebook'])
 export const esAutomatica = (r: string): boolean => AUTOMATICAS.has(r as Red)
 
-export const NOMBRE_RED: Record<Red, string> = { instagram: 'Instagram', facebook: 'Facebook', threads: 'Threads', whatsapp: 'WhatsApp' }
+export const NOMBRE_RED: Record<Red, string> = { instagram: 'Instagram', facebook: 'Facebook', threads: 'Threads', whatsapp: 'WhatsApp', x: 'X' }
 export const NOMBRE_FORMATO: Record<Formato, string> = { imagen: 'Publicación con imagen', reel: 'Reel', texto: 'Solo texto' }
 export const FORMATOS_DE: Record<Red, readonly Formato[]> = {
-  instagram: ['imagen', 'reel'], facebook: ['imagen', 'reel'], threads: ['texto', 'imagen'], whatsapp: ['texto', 'imagen'],
+  instagram: ['imagen', 'reel'], facebook: ['imagen', 'reel'], threads: ['texto', 'imagen'], whatsapp: ['texto', 'imagen'], x: ['texto', 'imagen'],
 }
 /** Límites de cada red para el texto. */
-export const MAX_TEXTO: Record<Red, number> = { instagram: 2200, facebook: 5000, threads: 500, whatsapp: 2000 }
+export const MAX_TEXTO: Record<Red, number> = { instagram: 2200, facebook: 5000, threads: 500, whatsapp: 2000, x: 280 }
 export const MAX_TITULO = 200
 export const MAX_ALT = 300
 
@@ -55,7 +55,7 @@ const contar = (texto: string, re: RegExp) => (texto.match(re) ?? []).length
 
 /** Comprueba un borrador. Devuelve el motivo del rechazo o null. */
 export function validarBorrador(b: Borrador): string | null {
-  if (!(REDES as readonly string[]).includes(b.red)) return 'La red tiene que ser Instagram, Facebook, Threads o WhatsApp.'
+  if (!(REDES as readonly string[]).includes(b.red)) return 'La red tiene que ser Instagram, Facebook, Threads, WhatsApp o X.'
   const red = b.red as Red
   if (!FORMATOS_DE[red].includes(b.formato as Formato)) return `En ${NOMBRE_RED[red]} el formato tiene que ser: ${FORMATOS_DE[red].map(f => NOMBRE_FORMATO[f].toLowerCase()).join(' o ')}.`
   const titulo = (b.titulo ?? '').trim()
@@ -104,7 +104,7 @@ export function esEnlaceDeLaRed(red: Red, url: string): boolean {
   const host = new URL(url.trim()).hostname.replace(/^www\./, '')
   const dominios: Record<Red, string[]> = {
     instagram: ['instagram.com'], facebook: ['facebook.com', 'fb.com', 'fb.watch'],
-    threads: ['threads.net', 'threads.com'], whatsapp: ['whatsapp.com'],
+    threads: ['threads.net', 'threads.com'], whatsapp: ['whatsapp.com'], x: ['x.com', 'twitter.com'],
   }
   return dominios[red].some(d => host === d || host.endsWith(`.${d}`))
 }

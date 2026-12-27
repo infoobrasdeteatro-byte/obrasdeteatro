@@ -64,7 +64,7 @@ export const GRUPOS_SECCIONES: GrupoSecciones[] = [
     secciones: [
       { href: '/admin/boletin', titulo: 'Boletín', descripcion: 'Proscenio, el boletín semanal' },
       { href: '/admin/correo', titulo: 'Correo entrante', descripcion: 'Copias de hola@ y del Gmail', soloAdmin: true, colas: ['correo'] },
-      { href: '/admin/redes', titulo: 'Redes sociales', descripcion: 'Instagram, Facebook, Threads y WhatsApp', soloAdmin: true, colas: ['redes'] },
+      { href: '/admin/redes', titulo: 'Redes sociales', descripcion: 'Instagram, Facebook, Threads, WhatsApp y X', soloAdmin: true, colas: ['redes'] },
       { href: '/admin/linkedin', titulo: 'LinkedIn', descripcion: 'Borradores semanales y publicaciones', soloAdmin: true, colas: ['linkedin'] },
     ],
   },

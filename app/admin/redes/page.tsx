@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: 'Redes sociales | Administración | O
 export const dynamic = 'force-dynamic'
 
 /**
- * Redes sociales: borradores de Instagram, Facebook, Threads y WhatsApp, con
+ * Redes sociales: borradores de Instagram, Facebook, Threads, WhatsApp y X, con
  * vista previa y aprobación pieza a pieza. Solo administración.
  */
 export default async function AdminRedesPage() {
@@ -40,7 +40,7 @@ export default async function AdminRedesPage() {
         <div className="page-title-group">
           <h1 className="page-title">Redes sociales</h1>
           <span style={{ fontSize: '13px', color: 'var(--muted)' }}>
-            Instagram y Facebook se publican solo al aprobar cada pieza, una vez. Threads y WhatsApp se publican a mano. Historias, comentarios y mensajes, a mano.{' '}
+            Instagram y Facebook se publican solo al aprobar cada pieza, una vez. Threads, WhatsApp y X se publican a mano. Historias, comentarios y mensajes, a mano.{' '}
             <Link href="/admin/linkedin" className="table-link">LinkedIn tiene su propio bloque →</Link>
           </span>
         </div>
