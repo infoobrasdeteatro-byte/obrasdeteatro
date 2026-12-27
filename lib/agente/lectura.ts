@@ -18,6 +18,7 @@ import { construirPanel, type ColegaBD, type FundadorBD } from '@/lib/elenco/adm
 import type { Suscripcion } from '@/lib/elenco/origen-plan'
 import { construirPanelEmbajadores, type ColegaEmbajadorBD, type EmbajadorBD } from '@/lib/embajadores/admin'
 import { entero, id, req, texto, uno, type Campos } from './campos'
+import { COLUMNAS as COLUMNAS_RED, ESTADOS as ESTADOS_RED, REDES as REDES_RED } from '@/lib/redes/publicaciones'
 import { COLUMNAS as COLUMNAS_FUENTE, PERMISOS, TIPOS as TIPOS_FUENTE, hoy, ordenarFuentes, type Fuente } from '@/lib/radar/radar'
 
 export type Lectura = {
@@ -330,6 +331,20 @@ export const LECTURAS: Record<string, Lectura> = {
         .eq('tipo_accion', 'preinvitacion').order('creada_at', { ascending: false }).limit(100)
       fallo(error)
       return { plantillas, propuestas: data }
+    },
+  },
+  listar_publicaciones_red: {
+    descripcion: 'Borradores y publicaciones de Instagram, Facebook, Threads y WhatsApp (los más recientes primero), con su estado y el enlace final si ya se publicaron.',
+    externo: false,
+    campos: { id: { tipo: 'texto', uuid: true }, red: uno(REDES_RED), estado: uno(ESTADOS_RED), ...paginacion },
+    async leer(s, p) {
+      let q = s.from('redes_publicaciones').select(COLUMNAS_RED, { count: 'exact' }).order('created_at', { ascending: false })
+      if (p.id) q = q.eq('id', p.id as string)
+      if (p.red) q = q.eq('red', p.red as string)
+      if (p.estado) q = q.eq('estado', p.estado as string)
+      const { data, error, count } = await q.range(...rango(p))
+      fallo(error)
+      return { total: count, filas: data ?? [] }
     },
   },
   listar_fuentes_radar: {
