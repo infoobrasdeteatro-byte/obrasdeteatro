@@ -249,7 +249,7 @@ export const LECTURAS: Record<string, Lectura> = {
   ver_elenco: { descripcion: 'Elenco Fundador: plazas, estados y referidos.', campos: {}, externo: true, leer: leerElenco },
   listar_castings: listado({
     descripcion: 'Castings.', tabla: 'castings', orden: 'created_at', estado: 'estado', buscar: 'titulo',
-    columnas: 'id, user_id, titulo, entidad_organizadora, descripcion, perfil_descripcion, pais, ciudad, estado, fecha_cierre, remunerado, importe, motivo_filtro, motivo_rechazo, created_at, publicado_at',
+    columnas: 'id, user_id, titulo, entidad_organizadora, descripcion, perfil_descripcion, pais, ciudad, estado, fecha_cierre, tipo_remuneracion, importe, motivo_filtro, motivo_rechazo, created_at, publicado_at',
   }),
   listar_reportes_castings: listado({ descripcion: 'Denuncias de castings.', tabla: 'casting_reportes', orden: 'created_at', estado: 'estado', columnas: 'id, casting_id, motivo, estado, created_at' }),
   listar_convocatorias: listado({
