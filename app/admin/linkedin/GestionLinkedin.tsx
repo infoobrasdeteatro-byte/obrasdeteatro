@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import {
   EDITABLES, ETIQUETA_ESTADO, ETIQUETA_TIPO, IMAGEN_POR_DEFECTO, MAX_ALT, MAX_TEXTO, PREFIJO_SIN_CONFIRMAR, esSinConfirmar, fechaCorta,
@@ -181,7 +182,7 @@ function Vista({ texto, imagen, alt, enlace }: { texto: string; imagen: string; 
   return (
     <div className="li-vista" aria-label="Vista previa en LinkedIn">
       <div className="li-vista-autor">
-        <span className="li-vista-avatar" aria-hidden>OT</span>
+        <span className="li-vista-avatar li-vista-avatar--icono" aria-hidden><Image src="/icono-obrasdeteatro.svg" alt="" width={34} height={34} /></span>
         <div>
           <div className="li-vista-nombre">ObrasDeTeatro®</div>
           <div className="li-vista-sub">Página · Público</div>
