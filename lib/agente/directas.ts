@@ -8,6 +8,7 @@ import { actualizarTareaAgente } from '@/lib/tareas/agente'
 import { entero, id, req, texto, uno, type Campos } from './campos'
 import { ESTADOS } from '@/lib/candidatos/catalogo'
 import { esFecha, hoy, RESULTADOS, sumarDias } from '@/lib/radar/radar'
+import { FORMATOS, MAX_ALT, REDES, filaBorrador, validarBorrador, type Borrador } from '@/lib/redes/publicaciones'
 
 export const PROGRAMAS = ['embajador', 'fundador', 'escuela', 'asociacion', 'suscriptor', 'otro'] as const
 /**
@@ -23,6 +24,15 @@ export const CANDIDATO: Campos = {
   nombre: texto(160), programa: uno(PROGRAMAS), canal: texto(60), contacto: texto(320), fuente_url: texto(1000),
   frase_reconocimiento: texto(1000), estado: uno(ESTADOS_CANDIDATO_AGENTE), colegas_traidos: entero(0, 100000),
   proximo_recordatorio: texto(10, { desc: 'AAAA-MM-DD; vacío para quitarlo.' }), notas: texto(4000),
+}
+
+/** Borrador de redes (lib/redes/publicaciones.ts valida formato por red, longitudes y direcciones). */
+const BORRADOR_RED: Campos = {
+  red: req(uno(REDES)), formato: req(uno(FORMATOS)),
+  titulo: req(texto(200, { desc: 'Nombre interno para el panel; no se publica.' })),
+  texto: req(texto(5000)), imagen_url: texto(1000, { desc: 'https; obligatoria con formato «imagen».' }),
+  video_url: texto(1000, { desc: 'https a un .mp4 vertical; obligatoria con formato «reel».' }),
+  texto_alternativo: texto(MAX_ALT), enlace_url: texto(1000, { desc: 'Página de obrasdeteatro.com relacionada (https).' }),
 }
 
 export type Directa = {
@@ -72,6 +82,31 @@ export const DIRECTAS: Record<string, Directa> = {
         ultima_revision: fecha, proxima_revision: sumarDias(fecha, (f as { frecuencia_dias: number }).frecuencia_dias),
         ultimo_resultado: p.resultado, ultimo_resumen: p.resumen,
       }).eq('id', p.id as string).select('id, nombre, ultima_revision, proxima_revision, ultimo_resultado').maybeSingle())
+    },
+  },
+  crear_borrador_red: {
+    descripcion: 'Prepara un borrador para Instagram, Facebook, Threads o WhatsApp. NO publica: queda en Redes sociales del Master Control hasta que Renee lo revise con vista previa y lo apruebe pieza a pieza. Formatos: Instagram y Facebook, «imagen» o «reel»; Threads y WhatsApp, «texto» o «imagen». Instagram: imagen JPEG entre 4:5 y 1,91:1, texto hasta 2200 caracteres, 30 hashtags y 20 menciones. Las historias, comentarios y mensajes no se preparan aquí.',
+    campos: BORRADOR_RED,
+    hacer: async (s, p) => {
+      const problema = validarBorrador(p as unknown as Borrador)
+      if (problema) throw new Error(problema)
+      const { data, error } = await s.from('redes_publicaciones')
+        .insert({ ...filaBorrador(p as unknown as Borrador), origen: 'agente' }).select('id, red, formato, titulo, estado').single()
+      if (error) throw new Error(`No se pudo guardar: ${error.message}`)
+      return data
+    },
+  },
+  editar_borrador_red: {
+    descripcion: 'Corrige un borrador de redes que preparaste tú y que sigue por revisar (estado «pendiente»). Envía el borrador completo. NO publica.',
+    campos: { id, ...BORRADOR_RED },
+    hacer: async (s, p) => {
+      const problema = validarBorrador(p as unknown as Borrador)
+      if (problema) throw new Error(problema)
+      const { data, error } = await s.from('redes_publicaciones').update(filaBorrador(p as unknown as Borrador))
+        .eq('id', p.id as string).eq('estado', 'pendiente').eq('origen', 'agente').select('id, red, formato, titulo, estado').maybeSingle()
+      if (error) throw new Error(`No se pudo guardar: ${error.message}`)
+      if (!data) throw new Error('Solo puedes editar tus borradores que siguen por revisar.')
+      return data
     },
   },
   marcar_tarea_hecha: {

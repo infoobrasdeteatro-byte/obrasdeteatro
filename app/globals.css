@@ -3749,3 +3749,12 @@ a.elenco-opcion:hover { border-color: var(--black); }
 
 /* ── Aviso de versión nueva del panel ── */
 .aviso-version { position: sticky; top: 8px; z-index: 50; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: space-between; margin-bottom: 14px; }
+
+/* ── Redes sociales (vista previa con recorte real) ── */
+.rs-vistas { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+.rs-vistas .li-vista { flex: 1 1 300px; max-width: 360px; }
+.rs-marco { position: relative; width: 100%; overflow: hidden; background: #111; border-radius: 4px; display: flex; align-items: center; justify-content: center; }
+.rs-medio { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.rs-sin-medio { color: #bbb; font-size: 12px; }
+.rs-medidas { font-family: var(--mono); font-size: 11px; color: var(--muted); margin: 6px 0 0; }
+.rs-cuadricula { flex: 0 0 auto; }
