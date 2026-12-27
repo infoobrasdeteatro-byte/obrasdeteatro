@@ -29,6 +29,9 @@ describe('validarBorrador', () => {
     expect(validarBorrador({ ...IG, texto: Array.from({ length: 21 }, (_, i) => `@u${i}`).join(' ') })).toContain('20 menciones')
     expect(validarBorrador({ red: 'threads', formato: 'texto', titulo: 't', texto: 'a'.repeat(501) })).toContain('500')
     expect(validarBorrador({ ...IG, red: 'facebook', texto: 'a'.repeat(2500) })).toBeNull()
+    expect(validarBorrador({ red: 'x', formato: 'texto', titulo: 't', texto: 'a'.repeat(280) })).toBeNull()
+    expect(validarBorrador({ red: 'x', formato: 'texto', titulo: 't', texto: 'a'.repeat(281) })).toContain('280')
+    expect(validarBorrador({ red: 'x', formato: 'reel', titulo: 't', texto: 'hola', video_url: 'https://x.org/v.mp4' })).toContain('X')
   })
   it('la fila guarda solo el medio del formato', () => {
     expect(filaBorrador({ ...IG, video_url: 'https://x.org/v.mp4', enlace_url: '' })).toMatchObject({ imagen_url: 'https://x.org/a.jpg', video_url: null, enlace_url: null })
@@ -55,6 +58,8 @@ describe('enlaces', () => {
     expect(esEnlaceDeLaRed('instagram', 'https://evil.com/instagram.com')).toBe(false)
     expect(esEnlaceDeLaRed('threads', 'https://www.threads.net/@obrasdeteatro_/post/1')).toBe(true)
     expect(esEnlaceDeLaRed('facebook', 'https://m.facebook.com/story.php?id=1')).toBe(true)
+    expect(esEnlaceDeLaRed('x', 'https://x.com/obrasdereatro/status/1')).toBe(true)
+    expect(esEnlaceDeLaRed('x', 'https://twitter.com/obrasdereatro/status/1')).toBe(true)
   })
 })
 
@@ -132,6 +137,12 @@ describe('publicarBorrador', () => {
     const b = montar(FILA)
     const r = await publicarBorrador(b.cliente, U, 'admin', false, { escenario: null })
     expect(r.texto).toContain('REDES_MAKE_SCENARIO_ID')
+    expect(b.escrituras()).toEqual([])
+  })
+
+  it('X tampoco se publica por Make', async () => {
+    const b = montar({ ...FILA, red: 'x', formato: 'texto' })
+    expect((await publicarBorrador(b.cliente, U, 'admin', false, { escenario: 99 })).texto).toContain('a mano')
     expect(b.escrituras()).toEqual([])
   })
 

@@ -85,7 +85,7 @@ export const DIRECTAS: Record<string, Directa> = {
     },
   },
   crear_borrador_red: {
-    descripcion: 'Prepara un borrador para Instagram, Facebook, Threads o WhatsApp. NO publica: queda en Redes sociales del Master Control hasta que Renee lo revise con vista previa y lo apruebe pieza a pieza. Formatos: Instagram y Facebook, «imagen» o «reel»; Threads y WhatsApp, «texto» o «imagen». Instagram: imagen JPEG entre 4:5 y 1,91:1, texto hasta 2200 caracteres, 30 hashtags y 20 menciones. Las historias, comentarios y mensajes no se preparan aquí.',
+    descripcion: 'Prepara un borrador para Instagram, Facebook, Threads, WhatsApp o X. NO publica: queda en Redes sociales del Master Control hasta que Renee lo revise con vista previa y lo apruebe pieza a pieza. Formatos: Instagram y Facebook, «imagen» o «reel»; Threads, WhatsApp y X, «texto» o «imagen». X: máximo 280 caracteres. Instagram: imagen JPEG entre 4:5 y 1,91:1, texto hasta 2200 caracteres, 30 hashtags y 20 menciones. Las historias, comentarios y mensajes no se preparan aquí.',
     campos: BORRADOR_RED,
     hacer: async (s, p) => {
       const problema = validarBorrador(p as unknown as Borrador)
