@@ -6,7 +6,7 @@ import { getCountryByCode } from '@/lib/geo/countries'
  */
 
 /** Límite diario de publicaciones. Lo impone el trigger noticias_guarda(); aquí solo se muestra. */
-export const LIMITE_DIARIO_NOTICIAS = 3
+export const LIMITE_DIARIO_NOTICIAS = 25
 
 /**
  * Día natural en hora de Madrid ('YYYY-MM-DD'), el mismo criterio que usa el

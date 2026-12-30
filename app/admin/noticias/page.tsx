@@ -25,7 +25,7 @@ export const metadata: Metadata = {
  * noticias_guarda() le impediría cambiar estados. Todas las lecturas y
  * escrituras viajan con la sesión del usuario, nunca con service role.
  *
- * Las reglas (límite de 3 al día, fuente activa, transiciones) viven en el
+ * Las reglas (límite de 25 al día, fuente activa, transiciones) viven en el
  * trigger. Este panel muestra el contador y, si el trigger rechaza, su mensaje
  * tal cual.
  */
