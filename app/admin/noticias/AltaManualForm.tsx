@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 import { refrescarPortada } from '@/app/admin/portada-acciones'
 import { COUNTRIES } from '@/lib/geo/countries'
 import { MAX_RESUMEN, MAX_TITULAR, esUrlHttp } from '@/lib/noticias/importacion'
+import { LIMITE_DIARIO_NOTICIAS } from '@/lib/noticias/presentacion'
 
 type Opcion = { id: string; etiqueta: string }
 type FuenteActiva = { id: string; nombre: string; pais_code: string }
@@ -36,8 +37,8 @@ const VACIO: Campos = {
  * Alta manual de una noticia (modelo: ConvocatoriaForm), para fuentes públicas
  * sin RSS. Origen 'manual'.
  *
- * NO DUPLICA REGLAS DE NEGOCIO. Que solo moderación publique, el límite de 3
- * al día y la fuente activa los decide noticias_guarda(); la URL duplicada, el
+ * NO DUPLICA REGLAS DE NEGOCIO. Que solo moderación publique, el límite diario
+ * (LIMITE_DIARIO_NOTICIAS) y la fuente activa los decide noticias_guarda(); la URL duplicada, el
  * índice único. Aquí solo se valida lo que quien escribe puede corregir antes
  * de enviar, y después se enseña lo que la base respondió.
  */
@@ -201,7 +202,7 @@ export default function AltaManualForm({
             Publicar directamente
             <span style={{ display: 'block', fontSize: '12px', color: 'var(--muted)', marginTop: '2px' }}>
               {limiteAgotado
-                ? 'Hoy ya se ha alcanzado el límite de 3: si la marcas, la base rechazará el alta. Déjala como candidata.'
+                ? `Hoy ya se ha alcanzado el límite de ${LIMITE_DIARIO_NOTICIAS}: si la marcas, la base rechazará el alta. Déjala como candidata.`
                 : 'Si no la marcas, entra como candidata en la cola de revisión.'}
             </span>
           </span>

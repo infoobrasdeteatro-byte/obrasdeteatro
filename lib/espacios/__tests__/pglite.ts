@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { PGlite } from '@electric-sql/pglite'
+import { PGlite, type Extension } from '@electric-sql/pglite'
 import { unaccent } from '@electric-sql/pglite/contrib/unaccent'
 
 /**
@@ -28,8 +28,8 @@ export const U2 = '00000000-0000-0000-0000-000000000002'
 export type Resultado = { filas: Record<string, unknown>[]; error: string | null }
 
 /** `previo`: SQL que se ejecuta antes de las migraciones (columnas o tablas que necesitan y no están aquí). */
-export async function baseConMigraciones(migraciones: string[], previo = '') {
-  const db = new PGlite({ extensions: { unaccent } })
+export async function baseConMigraciones(migraciones: string[], previo = '', extensiones: Record<string, Extension> = {}) {
+  const db = new PGlite({ extensions: { unaccent, ...extensiones } })
   await db.exec(`
     create schema extensions;
     create extension unaccent with schema extensions;
