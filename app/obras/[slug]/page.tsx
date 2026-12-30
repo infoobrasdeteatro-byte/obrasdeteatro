@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/server'
+import { clienteAnonimo } from '@/lib/supabase/anonimo'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import type { Metadata } from 'next'
@@ -19,9 +19,14 @@ const RIGHTS_DOT: Record<string, string> = {
 
 type Props = { params: Promise<{ slug: string }> }
 
+// Ficha pública cacheada 10 min (como /espacios/[slug]): lee con el cliente
+// anónimo, sin cookies, y se genera bajo demanda en la primera visita.
+export const revalidate = 600
+export async function generateStaticParams() { return [] }
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
-  const supabase = await createClient()
+  const supabase = clienteAnonimo()
   const { data } = await supabase
     .from('works')
     .select('title, synopsis_short, synopsis, author, genre, year, rights_status')
@@ -46,7 +51,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ObraPublicaPage({ params }: Props) {
   const { slug } = await params
-  const supabase = await createClient()
+  const supabase = clienteAnonimo()
 
   const { data: obra } = await supabase
     .from('works')
