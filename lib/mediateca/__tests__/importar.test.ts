@@ -26,29 +26,50 @@ describe('urlFeedYoutubeSubidas', () => {
   })
 })
 
+const LISTA = 'https://www.youtube.com/feeds/videos.xml?playlist_id=UUxsJKNct8hWaEUbomHFBEew'
+const POR_CANAL = `https://www.youtube.com/feeds/videos.xml?channel_id=${CANAL}`
+
 describe('descargarFeedYoutube', () => {
-  it('a la primera, una sola petición por channel_id', async () => {
+  it('a la primera, una sola petición, por la lista de subidas', async () => {
     const { fetcher, pedidas } = fetchCon([200])
     expect(await descargarFeedYoutube(CANAL, fetcher, sinEspera)).toBe('<feed/>')
-    expect(pedidas).toEqual([`https://www.youtube.com/feeds/videos.xml?channel_id=${CANAL}`])
+    expect(pedidas).toEqual([LISTA])
   })
 
-  it('ante un 404 reintenta con la lista de subidas', async () => {
-    const { fetcher, pedidas } = fetchCon([404, 200])
+  it('caso diciembre 2026: channel_id da 503 y la lista 200', async () => {
+    const pedidas: string[] = []
+    const fetcher = (async (url: string) => {
+      pedidas.push(url)
+      return url.includes('channel_id') ? new Response('', { status: 503 }) : new Response('<feed/>', { status: 200 })
+    }) as unknown as typeof fetch
     expect(await descargarFeedYoutube(CANAL, fetcher, sinEspera)).toBe('<feed/>')
-    expect(pedidas[1]).toContain('playlist_id=UU')
+    expect(pedidas).toEqual([LISTA])
   })
 
-  it('alterna las dos vías y se rinde tras cuatro intentos con el último error', async () => {
-    const { fetcher, pedidas } = fetchCon([404, 500, 404, 404, 200])
-    await expect(descargarFeedYoutube(CANAL, fetcher, sinEspera)).rejects.toThrow('www.youtube.com respondió 404')
-    expect(pedidas).toHaveLength(4)
-    expect(pedidas.map(u => u.includes('channel_id'))).toEqual([true, false, true, false])
+  it('con 503 en la lista de subidas, el segundo intento es por channel_id y funciona', async () => {
+    const { fetcher, pedidas } = fetchCon([503, 200])
+    expect(await descargarFeedYoutube(CANAL, fetcher, sinEspera)).toBe('<feed/>')
+    expect(pedidas).toEqual([LISTA, POR_CANAL])
   })
 
-  it('no reintenta errores que no se arreglan solos (403)', async () => {
+  it('alterna las dos vías, se rinde tras cuatro intentos y el error los resume', async () => {
+    const { fetcher, pedidas } = fetchCon([503, 503, 404, 500, 200])
+    const error = (await descargarFeedYoutube(CANAL, fetcher, sinEspera).then(() => null, e => e)) as Error
+    expect(pedidas).toEqual([LISTA, POR_CANAL, LISTA, POR_CANAL])
+    expect(error.message).toContain('www.youtube.com no respondió tras 4 intentos (lista de subidas 503, channel_id 503, lista de subidas 404, channel_id 500)')
+    expect(error.message).toContain('se reintenta en la importación de mañana y no se pierde ni se duplica ningún episodio')
+  })
+
+  it('un canal sin ID UC… pide solo por channel_id', async () => {
+    const { fetcher, pedidas } = fetchCon([503, 200])
+    expect(await descargarFeedYoutube('@cartografiasteatrales', fetcher, sinEspera)).toBe('<feed/>')
+    expect(pedidas).toHaveLength(2)
+    expect(pedidas.every(u => u.includes('channel_id=') && !u.includes('playlist_id'))).toBe(true)
+  })
+
+  it('un 403 no se reintenta: una sola petición y el error original', async () => {
     const { fetcher, pedidas } = fetchCon([403, 200])
     await expect(descargarFeedYoutube(CANAL, fetcher, sinEspera)).rejects.toThrow('respondió 403')
-    expect(pedidas).toHaveLength(1)
+    expect(pedidas).toEqual([LISTA])
   })
 })

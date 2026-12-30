@@ -62,28 +62,42 @@ const INTENTOS_YOUTUBE = 4
 const MARGEN_REINTENTOS_MS = 25_000
 
 /**
- * Feed de YouTube con reintentos. El feed por channel_id devuelve 404 a
- * rachas, sobre todo a servidores (Vercel), aunque el canal exista: se
- * alterna con el feed de la lista de subidas, que trae lo mismo, y se
- * espera un poco entre intentos. Si todos fallan se lanza el último error.
+ * Feed de YouTube con reintentos. Se pide primero por la lista de subidas
+ * (playlist_id=UU…) porque desde diciembre de 2026 el feed por channel_id
+ * responde 503 a servidores (Vercel, Make), aunque el canal exista; la lista
+ * trae las mismas entradas. channel_id queda como segunda vía, y las dos se
+ * alternan esperando un poco entre intentos. Si el último error no se arregla
+ * solo (p. ej. 403) se relanza tal cual; si es pasajero, el mensaje resume
+ * cada intento.
  */
 export async function descargarFeedYoutube(
   channelId: string,
   fetcher: typeof fetch,
   esperar: (ms: number) => Promise<void> = ms => new Promise(r => setTimeout(r, ms)),
 ): Promise<string> {
-  const urls = [urlFeedYoutube(channelId), urlFeedYoutubeSubidas(channelId)].filter((u): u is string => !!u)
+  const vias = [
+    { url: urlFeedYoutubeSubidas(channelId), nombre: 'lista de subidas' },
+    { url: urlFeedYoutube(channelId), nombre: 'channel_id' },
+  ].filter((v): v is { url: string; nombre: string } => !!v.url)
+  const urls = vias.map(v => v.url)
   const inicio = Date.now()
+  const fallos: string[] = []
   let ultimo: unknown
   for (let i = 0; i < INTENTOS_YOUTUBE; i++) {
     if (i > 0) {
       if (!reintentable(ultimo) || Date.now() - inicio > MARGEN_REINTENTOS_MS) break
       await esperar(1000 * i)
     }
-    try { return await descargar(urls[i % urls.length], fetcher) }
-    catch (e) { ultimo = e }
+    const via = vias[i % vias.length]
+    try { return await descargar(via.url, fetcher) }
+    catch (e) {
+      ultimo = e
+      fallos.push(`${via.nombre} ${e instanceof ErrorDescarga ? e.status : 'sin respuesta'}`)
+    }
   }
-  throw ultimo
+  if (!reintentable(ultimo)) throw ultimo
+  const n = fallos.length
+  throw new Error(`${new URL(urls[0]).hostname} no respondió tras ${n} ${n === 1 ? 'intento' : 'intentos'} (${fallos.join(', ')}). Es un fallo pasajero de YouTube: se reintenta en la importación de mañana y no se pierde ni se duplica ningún episodio.`)
 }
 
 /** Campos que rellenar en un existente a partir de una fuente, sin pisar nada. */
