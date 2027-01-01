@@ -84,7 +84,7 @@ export async function aprobarManual(id: string, b: Borrador): Promise<Respuesta>
   if (error) return { ok: false, texto: error.message }
   if (!data?.length) return { ok: false, texto: 'Esta publicación ya no se puede aprobar: recarga la página.' }
   refrescar()
-  return { ok: true, texto: 'Aprobada: cópiala, publícala a mano y márcala como publicada.' }
+  return { ok: true, texto: 'Aprobada. Está en "Listas para publicar a mano": ábrela con el botón, publícala y pulsa "Ya está publicada" pegando el enlace.' }
 }
 
 /**

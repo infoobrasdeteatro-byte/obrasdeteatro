@@ -1,23 +1,19 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import {
   ETIQUETA_ESTADO, FORMATOS_DE, MAX_ALT, MAX_TEXTO, NOMBRE_FORMATO, NOMBRE_RED, PREFIJO_SIN_CONFIRMAR, REDES, REVISABLES,
   esAutomatica, esSinConfirmar, proporcionInstagramValida, validarBorrador,
-  type Borrador, type Formato, type Publicacion, type Red,
+  formatearFechaMadrid, urlIntentPost, type Borrador, type Formato, type Publicacion, type Red,
 } from '@/lib/redes/publicaciones'
 import { aprobarManual, aprobarYPublicar, cambiarEstado, crearBorrador, guardarBorrador, marcarPublicada } from './acciones'
 
 type Aviso = { ok: boolean; texto: string }
 type Medidas = { ancho: number; alto: number } | 'error' | null
 
-const ENLACE_MANUAL: Partial<Record<Red, { texto: string; url: string }>> = {
-  threads: { texto: 'Abrir Threads', url: 'https://www.threads.net/' },
-  whatsapp: { texto: 'Abrir el canal de WhatsApp', url: 'https://whatsapp.com/channel/0029Vb7MPOW4inokd0zlx92W' },
-  x: { texto: 'Abrir X', url: 'https://x.com/compose/post' },
-}
+const CANAL_WHATSAPP = 'https://whatsapp.com/channel/0029Vb7MPOW4inokd0zlx92W'
 
 const GRUPOS: { titulo: string; estados: Publicacion['estado'][]; vacio: string }[] = [
   { titulo: 'Por revisar', estados: ['pendiente', 'error', 'publicando'], vacio: 'No hay borradores por revisar.' },
@@ -34,6 +30,17 @@ const deFila = (p: Publicacion): Borrador => ({
 export default function GestionRedes({ publicaciones, escenarioListo }: { publicaciones: Publicacion[]; escenarioListo: boolean }) {
   const [aviso, setAviso] = useState<Aviso | null>(null)
   const [nuevo, setNuevo] = useState(false)
+  const [desplazarA, setDesplazarA] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!desplazarA || publicaciones.find(p => p.id === desplazarA)?.estado !== 'aprobada') return
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(`red-publicacion-${desplazarA}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      setDesplazarA(null)
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [desplazarA, publicaciones])
+
   return (
     <>
       {aviso && <div className={aviso.ok ? 'ds-alert-success' : 'ds-alert-error'} style={{ marginBottom: '16px', overflowWrap: 'anywhere' }}>{aviso.texto}</div>}
@@ -54,7 +61,7 @@ export default function GestionRedes({ publicaciones, escenarioListo }: { public
             <h2 className="li-grupo">{g.titulo} <span>{lista.length}</span></h2>
             {lista.length === 0
               ? <p style={{ fontSize: '13px', color: 'var(--muted)' }}>{g.vacio}</p>
-              : lista.map(p => <Tarjeta key={p.id} p={p} inicial={deFila(p)} onAviso={setAviso} />)}
+              : lista.map(p => <Tarjeta key={p.id} p={p} inicial={deFila(p)} onAviso={setAviso} onAprobada={setDesplazarA} />)}
           </section>
         )
       })}
@@ -62,7 +69,7 @@ export default function GestionRedes({ publicaciones, escenarioListo }: { public
   )
 }
 
-function Tarjeta({ p, inicial, onAviso, onCerrar }: { p?: Publicacion; inicial: Borrador; onAviso: (a: Aviso) => void; onCerrar?: () => void }) {
+function Tarjeta({ p, inicial, onAviso, onCerrar, onAprobada }: { p?: Publicacion; inicial: Borrador; onAviso: (a: Aviso) => void; onCerrar?: () => void; onAprobada?: (id: string) => void }) {
   const router = useRouter()
   const [b, setB] = useState<Borrador>(inicial)
   const [medidas, setMedidas] = useState<Medidas>(null)
@@ -77,6 +84,7 @@ function Tarjeta({ p, inicial, onAviso, onCerrar }: { p?: Publicacion; inicial: 
   const automatica = esAutomatica(red)
   const dudosa = !!p && esSinConfirmar(p.error)
   const problema = validarBorrador(b)
+  const textoPublicacion = p?.estado === 'aprobada' ? p.texto : b.texto
 
   // La vista previa tiene que poder verse tal cual se publicará.
   const medio = formato === 'reel' ? b.video_url : formato === 'imagen' ? b.imagen_url : null
@@ -105,23 +113,49 @@ function Tarjeta({ p, inicial, onAviso, onCerrar }: { p?: Publicacion; inicial: 
     setOcupado(null)
     setConfirmando(false)
     onAviso(r)
-    if (r.ok) { onCerrar?.(); router.refresh() }
+    if (r.ok) {
+      if (clave === 'aprobar' && p) onAprobada?.(p.id)
+      onCerrar?.()
+      router.refresh()
+    }
   }
 
   const copiar = async () => {
-    try { await navigator.clipboard.writeText(b.texto); onAviso({ ok: true, texto: 'Texto copiado.' }) }
+    try { await navigator.clipboard.writeText(textoPublicacion); onAviso({ ok: true, texto: 'Texto copiado.' }) }
     catch { onAviso({ ok: false, texto: 'No se pudo copiar: selecciónalo a mano.' }) }
+  }
+
+  // Se copia ANTES de abrir la pestaña: al abrirla esta página pierde el foco y
+  // el navegador rechaza el portapapeles. Las dos cosas van dentro del mismo clic.
+  const copiarYAbrirCanal = async () => {
+    const copia = (async () => {
+      try { await navigator.clipboard.writeText(textoPublicacion); return true } catch { return false }
+    })()
+    const pestana = window.open(CANAL_WHATSAPP, '_blank')
+    if (pestana) pestana.opener = null
+    const copiado = await copia
+    onAviso({
+      ok: copiado && !!pestana,
+      texto: [
+        copiado ? 'Texto copiado.' : 'No se pudo copiar: selecciónalo a mano.',
+        pestana ? '' : 'El navegador bloqueó la pestaña del canal: permite las ventanas emergentes.',
+      ].filter(Boolean).join(' '),
+    })
   }
 
   const pill = estado === 'publicada' ? 'status-pill--published' : 'status-pill--draft'
   return (
-    <article className="account-card li-tarjeta">
+    <article id={p ? `red-publicacion-${p.id}` : undefined} className="account-card li-tarjeta">
       <header className="li-cabecera">
         <div>
           <div className="li-tipo">{NOMBRE_RED[red]} · {NOMBRE_FORMATO[formato]}{p?.origen === 'agente' ? ' · propuesta de Muse' : ''}</div>
           <h3 className="li-titulo">{p ? p.titulo : 'Nuevo borrador'}</h3>
         </div>
-        {p && <div className="li-meta"><span className={`status-pill ${pill}`}>{dudosa ? 'Sin confirmar' : ETIQUETA_ESTADO[estado]}</span></div>}
+        {p && <div className="li-meta">
+          <span className={`status-pill ${pill}`}>{dudosa ? 'Sin confirmar' : ETIQUETA_ESTADO[estado]}</span>
+          {p.aprobada_at && <time dateTime={p.aprobada_at}>Aprobada el {formatearFechaMadrid(p.aprobada_at)}</time>}
+          {p.publicada_at && <time dateTime={p.publicada_at}>Publicada el {formatearFechaMadrid(p.publicada_at)}</time>}
+        </div>}
       </header>
 
       {p?.estado === 'error' && p.error && !dudosa && <div className="ds-alert-error" style={{ marginBottom: '14px', overflowWrap: 'anywhere' }}>{p.error}</div>}
@@ -195,6 +229,10 @@ function Tarjeta({ p, inicial, onAviso, onCerrar }: { p?: Publicacion; inicial: 
 
       {editable && bloqueo && <p className="ds-form-hint" style={{ color: '#92400e', margin: '10px 0' }}>{bloqueo}</p>}
 
+      {p?.estado === 'aprobada' && (
+        <div className="li-texto-aprobado" role="group" aria-label="Texto final para copiar">{p.texto}</div>
+      )}
+
       {confirmando && (
         <div className="li-dudosa" role="alert">
           <p className="li-dudosa-titulo">¿Publicar ahora en {NOMBRE_RED[red]}?</p>
@@ -242,14 +280,24 @@ function Tarjeta({ p, inicial, onAviso, onCerrar }: { p?: Publicacion; inicial: 
         {p && estado === 'aprobada' && (
           <>
             <button type="button" className="ds-btn-secondary" onClick={copiar}>Copiar texto</button>
-            {ENLACE_MANUAL[red] && <a className="ds-btn-secondary" href={ENLACE_MANUAL[red]!.url} target="_blank" rel="noopener noreferrer" style={{ width: 'auto' }}>{ENLACE_MANUAL[red]!.texto}</a>}
+            {(red === 'threads' || red === 'x') && (
+              <a className="ds-btn-secondary" href={urlIntentPost(red, textoPublicacion)} target="_blank" rel="noopener noreferrer" style={{ width: 'auto' }}>
+                {red === 'threads' ? 'Abrir Threads con el texto' : 'Abrir X con el texto'}
+              </a>
+            )}
+            {red === 'whatsapp' && (
+              <button type="button" className="ds-btn-secondary" onClick={copiarYAbrirCanal}>Copiar y abrir el canal</button>
+            )}
           </>
         )}
         {p && (estado === 'aprobada' || estado === 'error') && (
           <span className="li-dudosa-form" style={{ flex: '1 1 260px' }}>
             <input className="ds-input" type="url" inputMode="url" aria-label="Enlace de la publicación (opcional)"
               placeholder="Enlace de la publicación (opcional)" value={enlace} onChange={x => setEnlace(x.target.value)} />
-            <button type="button" className="ds-btn-secondary" disabled={!!ocupado} onClick={() => hacer('marcar', () => marcarPublicada(p.id, enlace))}>
+            <button type="button" className="ds-btn-secondary" disabled={!!ocupado} onClick={() => {
+              if (!enlace.trim() && !window.confirm('¿Marcar sin enlace?')) return
+              void hacer('marcar', () => marcarPublicada(p.id, enlace))
+            }}>
               {ocupado === 'marcar' ? 'Guardando…' : 'Ya está publicada'}
             </button>
           </span>
