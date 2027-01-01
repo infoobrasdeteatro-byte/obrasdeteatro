@@ -1125,7 +1125,7 @@ body {
 /* ═══ LinkedIn (/admin/linkedin) ═══ */
 .li-grupo { font-family: var(--serif); font-size: 20px; color: var(--black); margin-bottom: 12px; font-weight: normal; }
 .li-grupo span { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-left: 6px; }
-.li-tarjeta { margin-bottom: 16px; }
+.li-tarjeta { margin-bottom: 16px; scroll-margin-top: calc(var(--nav-h) + 16px); }
 .li-cabecera { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .li-tipo { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .li-titulo { font-family: var(--serif); font-size: 18px; color: var(--black); font-weight: normal; margin-top: 2px; overflow-wrap: anywhere; }
@@ -1141,6 +1141,7 @@ body {
 .li-dudosa-form .ds-btn-primary { width: auto; padding: 9px 18px; font-size: 13px; }
 .li-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
 .li-acciones .ds-btn-primary, .li-acciones .ds-btn-secondary { width: auto; padding: 9px 18px; font-size: 13px; }
+.li-texto-aprobado { margin-top: 14px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 8px; background: #fff; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .li-vista { border: 1px solid var(--border); border-radius: 8px; background: #fff; overflow: hidden; font-family: -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; color: rgba(0,0,0,0.9); }
 .li-vista-autor { display: flex; align-items: center; gap: 8px; padding: 12px 16px 8px; }
 .li-vista-avatar { width: 48px; height: 48px; flex-shrink: 0; display: grid; place-items: center; background: #1a1a1a; color: #fff; font-family: var(--serif); font-size: 18px; }

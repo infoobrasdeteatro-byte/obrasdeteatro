@@ -91,6 +91,27 @@ export function filaBorrador(b: Borrador): Record<string, string | null> {
 export const PREFIJO_SIN_CONFIRMAR = 'Sin confirmar: '
 export const esSinConfirmar = (error: string | null | undefined) => !!error?.startsWith(PREFIJO_SIN_CONFIRMAR)
 
+export function urlIntentPost(red: 'threads' | 'x', texto: string): string {
+  const base = red === 'threads'
+    ? 'https://www.threads.net/intent/post'
+    : 'https://x.com/intent/post'
+  return `${base}?text=${encodeURIComponent(texto)}`
+}
+
+export function formatearFechaMadrid(fecha: string): string {
+  const partes = new Intl.DateTimeFormat('es-ES', {
+    timeZone: 'Europe/Madrid',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(fecha))
+  const parte = (tipo: Intl.DateTimeFormatPartTypes) => partes.find(p => p.type === tipo)?.value ?? ''
+  return `${parte('day')}/${parte('month')}/${parte('year')} ${parte('hour')}:${parte('minute')}`
+}
+
 /** Enlace final que devuelve el escenario de Make (salida «enlace»). */
 export function enlaceDeSalidas(salidas: unknown): string | null {
   if (!salidas || typeof salidas !== 'object') return null

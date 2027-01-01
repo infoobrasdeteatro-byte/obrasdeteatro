@@ -3,7 +3,7 @@ import { baseFalsa, type Operacion } from '@/lib/agente/__tests__/falso'
 import { comprobarMedio } from '../medios'
 import { publicarBorrador } from '../publicar'
 import {
-  enlaceDeSalidas, esEnlaceDeLaRed, filaBorrador, proporcionInstagramValida, validarBorrador, PREFIJO_SIN_CONFIRMAR, type Borrador,
+  enlaceDeSalidas, esEnlaceDeLaRed, filaBorrador, formatearFechaMadrid, proporcionInstagramValida, urlIntentPost, validarBorrador, PREFIJO_SIN_CONFIRMAR, type Borrador,
 } from '../publicaciones'
 
 const IG: Borrador = { red: 'instagram', formato: 'imagen', titulo: 'Convocatoria Chile', texto: 'Abierta la convocatoria. #teatro', imagen_url: 'https://x.org/a.jpg' }
@@ -60,6 +60,25 @@ describe('enlaces', () => {
     expect(esEnlaceDeLaRed('facebook', 'https://m.facebook.com/story.php?id=1')).toBe(true)
     expect(esEnlaceDeLaRed('x', 'https://x.com/obrasdereatro/status/1')).toBe(true)
     expect(esEnlaceDeLaRed('x', 'https://twitter.com/obrasdereatro/status/1')).toBe(true)
+  })
+
+  it('codifica el texto completo para los editores de Threads y X', () => {
+    const texto = '¡Hola & teatro! 🎭\n#Estreno'
+    const textoCodificado = '%C2%A1Hola%20%26%20teatro!%20%F0%9F%8E%AD%0A%23Estreno'
+
+    expect(urlIntentPost('threads', texto)).toBe(`https://www.threads.net/intent/post?text=${textoCodificado}`)
+    expect(urlIntentPost('x', texto)).toBe(`https://x.com/intent/post?text=${textoCodificado}`)
+  })
+})
+
+describe('formatearFechaMadrid', () => {
+  it('muestra día y hora de Madrid en formato dd/mm/aaaa hh:mm', () => {
+    expect(formatearFechaMadrid('2026-01-15T12:05:00.000Z')).toBe('15/01/2026 13:05')
+    expect(formatearFechaMadrid('2026-07-15T12:05:00.000Z')).toBe('15/07/2026 14:05')
+  })
+
+  it('cambia de día y de año con la hora de Madrid, no con la UTC', () => {
+    expect(formatearFechaMadrid('2026-12-31T23:30:00.000Z')).toBe('01/01/2027 00:30')
   })
 })
 
