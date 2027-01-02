@@ -91,8 +91,9 @@ const SECTIONS = [
     content: [
       { type: "text", text: "La plataforma ofrece planes gratuitos y planes de pago. Los planes de pago pueden incluir mayor visibilidad, herramientas avanzadas, funciones premium, servicios de inteligencia artificial, estadísticas y perfiles destacados." },
       { type: "text", text: "Las suscripciones se renovarán automáticamente al finalizar cada período contratado." },
-      { type: "highlight", text: "Actualmente la plataforma no ofrece una opción para cancelar solo la suscripción o su renovación automática manteniendo la cuenta. La única forma de cancelar una suscripción desde la cuenta es eliminar la cuenta (Cuenta → Eliminar cuenta)." },
-      { type: "text", text: "Solicitar la eliminación no cancela todavía la suscripción. La suscripción se cancela en el momento en que el usuario completa la eliminación de la cuenta, sin esperar al final del período abonado, y no dará derecho a devolución de cantidades ya abonadas, salvo obligación legal. Las condiciones completas figuran en las Condiciones de Suscripción y en la Política de Reembolsos." },
+      { type: "highlight", text: "El usuario puede cancelar su suscripción de pago en cualquier momento sin eliminar su cuenta, desde Cuenta → Suscripción y facturación." },
+      { type: "text", text: "La cancelación detiene la renovación automática. El usuario conserva las funcionalidades de su plan hasta el final del período ya abonado y, a partir de esa fecha, su cuenta pasa al plan Gratuito, sin nuevos cobros." },
+      { type: "text", text: "La cancelación no dará derecho a devolución de cantidades ya abonadas, salvo obligación legal. Las condiciones completas figuran en las Condiciones de Suscripción y en la Política de Reembolsos." },
       { type: "highlight", text: "La contratación de servicios premium no garantiza contrataciones, audiciones, representaciones, ventas, visibilidad específica ni resultados económicos." },
     ],
   },
@@ -120,7 +121,7 @@ export default function TerminosPage() {
   return (
     <LegalPage
       title="Términos y Condiciones de Uso"
-      lastUpdate="8 de octubre de 2026"
+      lastUpdate="2 de enero de 2027"
       sections={SECTIONS}
     />
   );

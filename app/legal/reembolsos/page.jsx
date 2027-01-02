@@ -36,13 +36,14 @@ const SECTIONS = [
   {
     title: "4. Cancelación de suscripciones",
     content: [
-      { type: "highlight", text: "Actualmente la plataforma no ofrece una opción para cancelar solo la suscripción o su renovación automática manteniendo la cuenta. La única forma de cancelar una suscripción desde la cuenta es eliminar la cuenta (Cuenta → Eliminar cuenta)." },
-      { type: "text", text: "Solicitar la eliminación no cancela todavía la suscripción. La cancelación:" },
+      { type: "highlight", text: "El usuario puede cancelar su suscripción de pago en cualquier momento sin eliminar su cuenta, desde Cuenta → Suscripción y facturación." },
+      { type: "text", text: "La cancelación:" },
       { type: "list", items: [
-        "Se produce en el momento en que el usuario completa la eliminación de la cuenta, sin esperar al final del período abonado, con la pérdida del acceso a las funcionalidades del plan y a la propia cuenta.",
-        "Impedirá futuras renovaciones.",
+        "Detiene la renovación automática e impide futuros cobros.",
+        "Mantiene el acceso a las funcionalidades del plan hasta el final del período ya abonado; después, la cuenta pasa al plan Gratuito, sin eliminarse.",
         "No generará devolución automática de importes previamente cobrados, incluida la parte no disfrutada del período en curso, salvo obligación legal aplicable.",
       ]},
+      { type: "text", text: "Si el usuario decide además eliminar su cuenta con una suscripción activa, esta se cancela al completarse la eliminación, sin esperar al final del período abonado y sin devolución automática, salvo obligación legal aplicable." },
     ],
   },
   {
@@ -76,7 +77,7 @@ export default function ReembolsosPage() {
   return (
     <LegalPage
       title="Política de Reembolsos"
-      lastUpdate="18 de septiembre de 2026"
+      lastUpdate="2 de enero de 2027"
       sections={SECTIONS}
     />
   );

@@ -58,8 +58,11 @@ const SECTIONS = [
   {
     title: "5. Cancelación",
     content: [
-      { type: "highlight", text: "Actualmente la plataforma no ofrece una opción para cancelar solo la suscripción o su renovación automática manteniendo la cuenta. La única forma de cancelar una suscripción desde la cuenta es eliminar la cuenta (Cuenta → Eliminar cuenta)." },
-      { type: "text", text: "Solicitar la eliminación no cancela todavía la suscripción. La suscripción se cancela en el momento en que el usuario completa la eliminación de la cuenta, sin esperar al final del período abonado: se pierde el acceso a las funcionalidades del plan y a la propia cuenta, y no se producirán futuras renovaciones. La cancelación no supondrá la devolución automática de cantidades ya abonadas, salvo obligación legal aplicable." },
+      { type: "highlight", text: "El usuario puede cancelar su suscripción de pago en cualquier momento sin eliminar su cuenta, desde Cuenta → Suscripción y facturación." },
+      { type: "text", text: "La cancelación detiene la renovación automática. El usuario conserva las funcionalidades de su plan hasta el final del período ya abonado y, a partir de esa fecha, su cuenta pasa al plan Gratuito, sin nuevos cobros." },
+      { type: "text", text: "El perfil, las obras y los demás contenidos del usuario no se eliminan. Las funcionalidades exclusivas de los planes de pago dejan de estar disponibles (por ejemplo, la galería y el portfolio dejan de mostrarse en el perfil público) y se aplican los límites del plan Gratuito. Si el usuario vuelve a contratar un plan de pago, recupera las funcionalidades correspondientes." },
+      { type: "text", text: "La cancelación no supondrá la devolución automática de cantidades ya abonadas, salvo obligación legal aplicable." },
+      { type: "text", text: "Eliminar la cuenta (Cuenta → Eliminar cuenta) es un trámite distinto y voluntario. Si el usuario lo completa con una suscripción activa, esta se cancela en ese momento, sin esperar al final del período abonado, y se pierde el acceso a la cuenta." },
     ],
   },
   {
@@ -95,7 +98,7 @@ export default function SuscripcionesPage() {
   return (
     <LegalPage
       title="Condiciones de Suscripción"
-      lastUpdate="29 de octubre de 2026"
+      lastUpdate="2 de enero de 2027"
       sections={SECTIONS}
     />
   );
